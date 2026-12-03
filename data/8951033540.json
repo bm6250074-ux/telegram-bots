@@ -648,7 +648,7 @@
     ]
    ],
    "cheer": true,
-   "cheer_i": 28,
+   "cheer_i": 29,
    "chat_link": "https://t.me/Incertus_Discuss",
    "welcome_media": [
     "photo",
@@ -1226,8 +1226,8 @@
  "prizes": {},
  "streak": {
   "-1003573588732:8177902242": {
-   "d": 20789,
-   "n": 1
+   "d": 20790,
+   "n": 2
   },
   "-1003573588732:8723694584": {
    "d": 20789,
