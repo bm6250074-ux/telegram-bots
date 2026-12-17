@@ -1,0 +1,47 @@
+name: bot-bmxs0hcy2
+on:
+  schedule:
+    - cron: '0 */5 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - 'bots/bmxs0hcy2/**'
+      - '.github/workflows/bot-bmxs0hcy2.yml'
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: bot-bmxs0hcy2
+  cancel-in-progress: true
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        working-directory: bots/bmxs0hcy2
+        run: pip install -r requirements.txt
+      - name: Run bot
+        id: run
+        working-directory: bots/bmxs0hcy2
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN_BMXS0HCY2 }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          AI_API_KEY: ${{ secrets.AI_KEY_BMXS0HCY2 }}
+        run: |
+          start=$(date +%s)
+          timeout 340m python bot.py || true
+          elapsed=$(( $(date +%s) - start ))
+          echo "elapsed=$elapsed" >> "$GITHUB_OUTPUT"
+          if [ "$elapsed" -lt 120 ]; then echo "::error::Bot stopped too early - read the log above"; exit 1; fi
+      - name: Restart
+        if: always() && steps.run.outputs.elapsed > 120
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run bot-bmxs0hcy2.yml --repo ${{ github.repository }}
