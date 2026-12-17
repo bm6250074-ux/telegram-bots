@@ -769,7 +769,7 @@ T = {
  "s_bye": "الوداع", "s_service": "حذف رسائل الانضمام",
  "set_info": "⚙️ إعدادات المجموعة\n\n⚠️ الحد الأقصى للتحذيرات: {mw}\n🚨 السبام: {fn} رسائل خلال {fs} ثانية ← كتم {sm} دقيقة\n\nاللغة والخيارات من الأزرار، وللمزيد: /help",
  "start": "أنا بوت حماية للمجموعات 🛡\nأضفني إلى مجموعتك كمشرف ثم اكتب /help هناك.\nوإن كنت مشرفًا فاكتب /groups هنا لضبط إعدادات مجموعتك من الخاص.\nأرسل لي صورة هنا لأعطيك file_id الخاص بها.",
- "help": "🛡 أوامر المشرفين (بالرد على رسالة العضو، أو بكتابة @معرّفه، أو رقمه):\n/warn [سبب] — تحذير\n/unwarn — إزالة تحذير واحد\n/resetwarns — تصفير التحذيرات\n/warns — عرض التحذيرات\n/mute [المدة] [سبب] — كتم (مثل 30m أو 2h أو 1d، الافتراضي 60 دقيقة)\n/unmute — إلغاء الكتم\n/ban [سبب] — حظر\n/unban — إلغاء الحظر\n/kick — طرد\n/del — حذف الرسالة المردود عليها\n\n⚙️ الإعدادات:\n/settings — لوحة الإعدادات واللغة\n/addword — إضافة كلمات محظورة. كلمة واحدة: /addword كلمة 60m . وعدة كلمات دفعة واحدة، كل كلمة في سطر (أو مفصولة بفاصلة) وبجانبها مدة الكتم:\n/addword\nكلمة1 60m\nكلمة2 2h\nكلمة3 0\n(بدون مدة = المدة الافتراضية، و0 = حذف وتحذير بلا كتم، وكلمة ban = حظر مباشر لمن يكتبها، مثال: سب ban)\n/delword الكلمة — حذف كلمة\n/words — عرض الكلمات\n/clearwords — حذف كل الكلمات المحظورة (بعد تأكيد بزر)\n/allow نطاق — السماح بروابط نطاق (بدون نطاق: عرض القائمة)\n/disallow نطاق — منع النطاق\n/setrules نص — تعيين قوانين المجموعة (off لحذفها) ويراها الجميع بالأمر /rules\n/setwelcome نص — رسالة الترحيب (يمكن استخدام {name} {group} {rules})\n/setbye نص — رسالة الوداع\n/setwelcomemedia — بالرد على صورة/فيديو/GIF للترحيب\n/setbyemedia — للوداع (اكتب off لحذف الوسائط)\n/setwarns عدد — الحد الأقصى للتحذيرات (أو بأزرار ➖ ➕ داخل /settings)\n/setspam رسائل ثواني دقائق_الكتم — ضبط السبام\n/setwordmute المدة — مدة الكتم الافتراضية للكلمات\n/periodic المدة — تشغيل الرسائل الدورية المفيدة (آلاف الرسائل: نصيحة وخطوة عملية ودعوة للمشاركة) وتُرسَل بالترتيب كل مدة تحددها، مثل /periodic 2h. وعند انتهائها تبدأ من الأولى. و/periodic off لإيقافها، و/periodic وحدها لعرض الحالة\n/setautodel ثواني — حذف ردود البوت تلقائيًا (off للإيقاف)\n/setcaptcha دقائق — مدة التحقق (زر «أنا لست روبوت») للأعضاء الجدد، وتُفعَّل وتُعطَّل من /settings\n/addreply كلمة | الرد — رد تلقائي (سطر لكل رد، ويمكن استخدام {name})، مثال: /addreply السلام عليكم | وعليكم السلام ورحمة الله\n/delreply كلمة — حذف رد، و/replies لعرض الردود\n/setstreak أيام — عدد الأيام المتتالية لجائزة الوسم (الافتراضي 4)، و/settz ساعات — فرق توقيتك عن UTC (الافتراضي 3)\n/resolver [@معرّف] — حالة البحث عن أي معرّف، أو تجربة معرّف بلا حظر (يحتاج TG_API_ID وTG_API_HASH)\nملاحظة: الأعضاء العاديون يعمل لهم الأمر /rules فقط\n🤫 الهمسة (للجميع): اكتب @معرّف_البوت ثم النص ثم @معرّف الشخص\n\n💬 إدارة من الخاص: افتح محادثة البوت واكتب /groups لاختيار المجموعة، ثم اكتب أي أمر هناك (مثل /settings أو /addword) وسيُطبَّق على المجموعة دون إزعاج الأعضاء. في الخاص لا يوجد «الرد على رسالة»، فاستخدم @المعرّف أو الرقم.\n/setwelcomebuttons — أزرار روابط تحت رسالة الترحيب: كل سطر صف، وكل زر بالشكل: نص | رابط (وللأكثر من زر في الصف افصل بـ &&). و off للحذف\n/setbyebuttons — أزرار الوداع\n/setperiodicbuttons — أزرار الرسالة الدورية\nرسائل التشجيع على منشورات القناة تُفعَّل وتُعطَّل من /settings\nلإعادة نص الترحيب للافتراضي: /setwelcome default",
+ "help": "🛡 أوامر المشرفين (بالرد على رسالة العضو، أو بكتابة @معرّفه، أو رقمه):\n/warn [سبب] — تحذير\n/unwarn — إزالة تحذير واحد\n/resetwarns — تصفير التحذيرات\n/warns — عرض التحذيرات\n/mute [المدة] [سبب] — كتم (مثل 30m أو 2h أو 1d، الافتراضي 60 دقيقة)\n/unmute — إلغاء الكتم\n/ban [سبب] — حظر\n/unban — إلغاء الحظر\n/kick — طرد\n/del — حذف الرسالة المردود عليها\n\n⚙️ الإعدادات:\n/settings — لوحة الإعدادات واللغة\n/addword — إضافة كلمات محظورة. كلمة واحدة: /addword كلمة 60m . وعدة كلمات دفعة واحدة، كل كلمة في سطر (أو مفصولة بفاصلة) وبجانبها مدة الكتم:\n/addword\nكلمة1 60m\nكلمة2 2h\nكلمة3 0\n(بدون مدة = المدة الافتراضية، و0 = حذف وتحذير بلا كتم، وكلمة ban = حظر مباشر لمن يكتبها، مثال: سب ban)\n/delword الكلمة — حذف كلمة\n/words — عرض الكلمات\n/clearwords — حذف كل الكلمات المحظورة (بعد تأكيد بزر)\n/allow نطاق — السماح بروابط نطاق (بدون نطاق: عرض القائمة)\n/disallow نطاق — منع النطاق\n/setrules نص — تعيين قوانين المجموعة (off لحذفها) ويراها الجميع بالأمر /rules\n/setwelcome نص — رسالة الترحيب (يمكن استخدام {name} {group} {rules})\n/setbye نص — رسالة الوداع\n/setwelcomemedia — بالرد على صورة/فيديو/GIF للترحيب\n/setbyemedia — للوداع (اكتب off لحذف الوسائط)\n/setwarns عدد — الحد الأقصى للتحذيرات (أو بأزرار ➖ ➕ داخل /settings)\n/setspam رسائل ثواني دقائق_الكتم — ضبط السبام\n/setwordmute المدة — مدة الكتم الافتراضية للكلمات\n/periodic المدة — تشغيل الرسائل الدورية المفيدة (آلاف الرسائل: نصيحة وخطوة عملية ودعوة للمشاركة) وتُرسَل بالترتيب كل مدة تحددها، مثل /periodic 2h. وعند انتهائها تبدأ من الأولى. و/periodic off لإيقافها، و/periodic وحدها لعرض الحالة\n/setautodel ثواني — حذف ردود البوت تلقائيًا (off للإيقاف)\n/setcaptcha دقائق — مدة التحقق (زر «أنا لست روبوت») للأعضاء الجدد، وتُفعَّل وتُعطَّل من /settings\n/addreply كلمة | الرد — رد تلقائي (سطر لكل رد، ويمكن استخدام {name})، مثال: /addreply السلام عليكم | وعليكم السلام ورحمة الله\n/delreply كلمة — حذف رد، و/replies لعرض الردود\n/setstreak أيام — عدد الأيام المتتالية لجائزة الوسم (الافتراضي 4)، و/settz ساعات — فرق توقيتك عن UTC (الافتراضي 3)\n/resolver [@معرّف] — حالة البحث عن أي معرّف، أو تجربة معرّف بلا حظر (يحتاج TG_API_ID وTG_API_HASH)\nملاحظة: الأعضاء العاديون يعمل لهم الأمر /rules فقط\n💌 الهمسة (للجميع): اكتب @معرّف_البوت ثم النص ثم @معرّف الشخص، فيُرسَل «ظرف سري» مغلق، وعندما يضغط المستلم «فتح الظرف» تصله الهمسة في الخاص\n\n💬 إدارة من الخاص: افتح محادثة البوت واكتب /groups لاختيار المجموعة، ثم اكتب أي أمر هناك (مثل /settings أو /addword) وسيُطبَّق على المجموعة دون إزعاج الأعضاء. في الخاص لا يوجد «الرد على رسالة»، فاستخدم @المعرّف أو الرقم.\n/setwelcomebuttons — أزرار روابط تحت رسالة الترحيب: كل سطر صف، وكل زر بالشكل: نص | رابط (وللأكثر من زر في الصف افصل بـ &&). و off للحذف\n/setbyebuttons — أزرار الوداع\n/setperiodicbuttons — أزرار الرسالة الدورية\nرسائل التشجيع على منشورات القناة تُفعَّل وتُعطَّل من /settings\nلإعادة نص الترحيب للافتراضي: /setwelcome default",
 },
 "en": {
  "units": ("min", "h", "d"),
@@ -844,7 +844,7 @@ T = {
  "s_bye": "Goodbye", "s_service": "Delete join/leave notices",
  "set_info": "⚙️ Group settings\n\n⚠️ Max warnings: {mw}\n🚨 Spam: {fn} messages in {fs} s → mute {sm} min\n\nUse the buttons for language and options. More: /help",
  "start": "I am a group protection bot 🛡\nAdd me to your group as an admin, then send /help there.\nIf you are an admin, send /groups here to configure your group from private chat.\nSend me a photo here to get its file_id.",
- "help": "🛡 Admin commands (reply to the member's message, or write their @username or numeric ID):\n/warn [reason] — warn\n/unwarn — remove one warning\n/resetwarns — reset warnings\n/warns — show warnings\n/mute [time] [reason] — mute (e.g. 30m, 2h, 1d; default 60 min)\n/unmute — unmute\n/ban [reason] — ban\n/unban — unban\n/kick — kick\n/del — delete the replied message\n\n⚙️ Settings:\n/settings — settings panel and language\n/addword — add banned words. One word: /addword word 60m . Many words at once, one per line (or comma separated) with the mute time beside each:\n/addword\nword1 60m\nword2 2h\nword3 0\n(no time = default time, 0 = delete and warn only, ban = instant ban for anyone who writes it, e.g. word ban)\n/delword word — remove a word\n/words — list words\n/clearwords — delete ALL banned words (asks for confirmation)\n/allow domain — allow links of a domain (no argument: list)\n/disallow domain — block the domain again\n/setrules text — set the group rules (off to remove); everyone sees them with /rules\n/setwelcome text — welcome message ({name} {group} {rules} allowed)\n/setbye text — goodbye message\n/setwelcomemedia — reply to a photo/video/GIF\n/setbyemedia — same for goodbye (write off to remove)\n/setwarns number — max warnings (or with the ➖ ➕ buttons in /settings)\n/setspam messages seconds mute_minutes — spam settings\n/setwordmute time — default mute time for words\n/periodic time — turn on the useful recurring messages (thousands: a tip, a practical step and an invitation to join in), sent in order every period you choose, e.g. /periodic 2h. When they run out it starts again from the first. /periodic off to stop, /periodic alone shows the status\n/setautodel seconds — auto-delete bot replies (off to disable)\n/setcaptcha minutes — time limit of the 'I am not a robot' check for new members (toggle in /settings)\n/addreply trigger | reply — auto reply (one per line, {name} allowed), e.g. /addreply hello | Hi there!\n/delreply trigger — remove one, /replies — list them\n/setstreak days — consecutive days for the tag prize (default 4), /settz hours — your offset from UTC (default 3)\n/resolver [@username] — status of the username lookup, or test a username without banning (needs TG_API_ID and TG_API_HASH)\nNote: regular members can only use /rules\n🤫 Whisper (everyone): type @botusername, then the text, then @username\n\n💬 Managing from private chat: open the bot chat and send /groups to pick the group, then send any command there (e.g. /settings or /addword) and it applies to the group without bothering members. There is no 'reply to a message' in private, so use @username or the numeric ID.\n/setwelcomebuttons — link buttons under the welcome message: one row per line, each button as: text | link (several in a row separated by &&). off to remove\n/setbyebuttons — goodbye buttons\n/setperiodicbuttons — buttons for the recurring message\nCheer replies on channel posts can be toggled in /settings\nReset welcome text: /setwelcome default",
+ "help": "🛡 Admin commands (reply to the member's message, or write their @username or numeric ID):\n/warn [reason] — warn\n/unwarn — remove one warning\n/resetwarns — reset warnings\n/warns — show warnings\n/mute [time] [reason] — mute (e.g. 30m, 2h, 1d; default 60 min)\n/unmute — unmute\n/ban [reason] — ban\n/unban — unban\n/kick — kick\n/del — delete the replied message\n\n⚙️ Settings:\n/settings — settings panel and language\n/addword — add banned words. One word: /addword word 60m . Many words at once, one per line (or comma separated) with the mute time beside each:\n/addword\nword1 60m\nword2 2h\nword3 0\n(no time = default time, 0 = delete and warn only, ban = instant ban for anyone who writes it, e.g. word ban)\n/delword word — remove a word\n/words — list words\n/clearwords — delete ALL banned words (asks for confirmation)\n/allow domain — allow links of a domain (no argument: list)\n/disallow domain — block the domain again\n/setrules text — set the group rules (off to remove); everyone sees them with /rules\n/setwelcome text — welcome message ({name} {group} {rules} allowed)\n/setbye text — goodbye message\n/setwelcomemedia — reply to a photo/video/GIF\n/setbyemedia — same for goodbye (write off to remove)\n/setwarns number — max warnings (or with the ➖ ➕ buttons in /settings)\n/setspam messages seconds mute_minutes — spam settings\n/setwordmute time — default mute time for words\n/periodic time — turn on the useful recurring messages (thousands: a tip, a practical step and an invitation to join in), sent in order every period you choose, e.g. /periodic 2h. When they run out it starts again from the first. /periodic off to stop, /periodic alone shows the status\n/setautodel seconds — auto-delete bot replies (off to disable)\n/setcaptcha minutes — time limit of the 'I am not a robot' check for new members (toggle in /settings)\n/addreply trigger | reply — auto reply (one per line, {name} allowed), e.g. /addreply hello | Hi there!\n/delreply trigger — remove one, /replies — list them\n/setstreak days — consecutive days for the tag prize (default 4), /settz hours — your offset from UTC (default 3)\n/resolver [@username] — status of the username lookup, or test a username without banning (needs TG_API_ID and TG_API_HASH)\nNote: regular members can only use /rules\n💌 Whisper (everyone): type @botusername, then the text, then @username. A sealed envelope is posted; when the recipient taps “Open envelope” the whisper arrives privately in the bot chat\n\n💬 Managing from private chat: open the bot chat and send /groups to pick the group, then send any command there (e.g. /settings or /addword) and it applies to the group without bothering members. There is no 'reply to a message' in private, so use @username or the numeric ID.\n/setwelcomebuttons — link buttons under the welcome message: one row per line, each button as: text | link (several in a row separated by &&). off to remove\n/setbyebuttons — goodbye buttons\n/setperiodicbuttons — buttons for the recurring message\nCheer replies on channel posts can be toggled in /settings\nReset welcome text: /setwelcome default",
 },
 "fr": {
  "units": ("min", "h", "j"),
@@ -2504,91 +2504,72 @@ async def buttons(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 
 # =====================================================================
-#  الهمسة (رسالة سرية لشخص واحد): @البوت نص الهمسة @المعرّف
+#  الهمسة بنظام «الظرف السري»
+#  1) المرسل يكتب:  @البوت نص الهمسة @المعرّف
+#  2) يُرسَل في المجموعة «ظرف مغلق» لا يحتوي النص إطلاقًا (لا حذف ولا تعديل لنص سري)
+#  3) المستلم يضغط «فتح الظرف» فتصله الهمسة في محادثة البوت الخاصة (محمية من التحويل)
+#  4) يتحول الظرف في المجموعة إلى «مفتوح» ليعرف المرسل أنها وصلت
+#  5) زر «رد بهمسة» يجهّز له الرد بضغطة واحدة
 # =====================================================================
-WHISPER_MAX = 200      # أقصى طول تعرضه نافذة تيليجرام المنبثقة
+WHISPER_MAX = 200      # حد تيليجرام لطول استعلام الإنلاين 256 حرفًا (مع المعرّف)
 WHISPER_KEEP = 1000    # عدد الهمسات المحفوظة (الأقدم يُحذف)
 whisper_drafts = {}    # مسودات أثناء الكتابة (في الذاكرة فقط)
 
 WT = {
-    "ar": {"title": "🤫 همسة إلى {to}", "desc": "اضغط للإرسال — تُفتح مرة واحدة فقط",
-           "sent": "ღ {name} همس إلى {to} ღ", "btn": "ʚ كشف الهمسة ɞ", "done": "ღ تم كشف الهمسة ღ",
-           "no": "🚫 هذه الهمسة ليست لك", "used": "تم فتح هذه الهمسة من قبل", "gone": "انتهت صلاحية هذه الهمسة",
+    "ar": {"title": "💌 ظرف سري إلى {to}", "desc": "اضغط للإرسال — يستلمها في الخاص فقط",
+           "card": "💌 <b>ظرف سري</b>\n\n👤 من: {name}\n🎯 إلى: {to}\n\n🔒 <i>مغلق — لا يفتحه غير المرسل إليه</i>",
+           "card_open": "📭 <b>ظرف مفتوح</b>\n\n👤 من: {name}\n🎯 إلى: {to}\n\n✅ <i>وصلت الهمسة</i>",
+           "open": "🔓 فتح الظرف", "reply": "↩️ رد بهمسة",
+           "dm": "💌 <b>همسة من {name}</b>\n\n<blockquote>{text}</blockquote>",
+           "dm_self": "🪞 <b>همستك إلى {to}</b>\n\n<blockquote>{text}</blockquote>",
+           "no": "🚫 هذا الظرف ليس لك", "gone": "⌛ انتهت صلاحية هذه الهمسة",
+           "old": "هذه همسة بالنظام القديم. اطلب من المرسل إعادة إرسالها",
            "how": "اكتب الهمسة ثم @معرّف الشخص", "long": "الهمسة طويلة، الحد {n} حرفًا"},
-    "en": {"title": "🤫 Whisper to {to}", "desc": "Tap to send — can be opened only once",
-           "sent": "ღ {name} whispered to {to} ღ", "btn": "ʚ reveal whisper ɞ", "done": "ღ whisper revealed ღ",
-           "no": "🚫 This whisper is not for you", "used": "This whisper was already opened", "gone": "This whisper has expired",
+    "en": {"title": "💌 Sealed envelope to {to}", "desc": "Tap to send — delivered privately in the bot chat",
+           "card": "💌 <b>Sealed envelope</b>\n\n👤 From: {name}\n🎯 To: {to}\n\n🔒 <i>Closed — only the recipient can open it</i>",
+           "card_open": "📭 <b>Envelope opened</b>\n\n👤 From: {name}\n🎯 To: {to}\n\n✅ <i>The whisper was delivered</i>",
+           "open": "🔓 Open envelope", "reply": "↩️ Whisper back",
+           "dm": "💌 <b>Whisper from {name}</b>\n\n<blockquote>{text}</blockquote>",
+           "dm_self": "🪞 <b>Your whisper to {to}</b>\n\n<blockquote>{text}</blockquote>",
+           "no": "🚫 This envelope is not for you", "gone": "⌛ This whisper has expired",
+           "old": "This is an old-style whisper. Ask the sender to resend it",
            "how": "Type the whisper, then @username", "long": "Too long, the limit is {n} characters"},
-    "fr": {"title": "🤫 Chuchoter à {to}", "desc": "Touchez pour envoyer — lisible une seule fois",
-           "sent": "ღ {name} a chuchoté à {to} ღ", "btn": "ʚ voir le secret ɞ", "done": "ღ secret révélé ღ",
-           "no": "🚫 Ce message n'est pas pour vous", "used": "Ce message a déjà été ouvert", "gone": "Ce message a expiré",
+    "fr": {"title": "💌 Enveloppe secrète pour {to}", "desc": "Touchez pour envoyer — remis en privé dans le chat du bot",
+           "card": "💌 <b>Enveloppe secrète</b>\n\n👤 De : {name}\n🎯 Pour : {to}\n\n🔒 <i>Fermée — seul le destinataire peut l'ouvrir</i>",
+           "card_open": "📭 <b>Enveloppe ouverte</b>\n\n👤 De : {name}\n🎯 Pour : {to}\n\n✅ <i>Le message a été remis</i>",
+           "open": "🔓 Ouvrir l'enveloppe", "reply": "↩️ Répondre en secret",
+           "dm": "💌 <b>Message secret de {name}</b>\n\n<blockquote>{text}</blockquote>",
+           "dm_self": "🪞 <b>Votre message à {to}</b>\n\n<blockquote>{text}</blockquote>",
+           "no": "🚫 Cette enveloppe n'est pas pour vous", "gone": "⌛ Ce message a expiré",
+           "old": "Ancien format. Demandez à l'expéditeur de le renvoyer",
            "how": "Écrivez le message puis @pseudo", "long": "Trop long, maximum {n} caractères"},
-    "tr": {"title": "🤫 {to} kişisine fısılda", "desc": "Göndermek için dokun — sadece bir kez açılır",
-           "sent": "ღ {name}, {to} kişisine fısıldadı ღ", "btn": "ʚ fısıltıyı aç ɞ", "done": "ღ fısıltı açıldı ღ",
-           "no": "🚫 Bu fısıltı sana değil", "used": "Bu fısıltı zaten açıldı", "gone": "Bu fısıltının süresi doldu",
+    "tr": {"title": "💌 {to} için gizli zarf", "desc": "Göndermek için dokun — bot sohbetinde özel iletilir",
+           "card": "💌 <b>Gizli zarf</b>\n\n👤 Kimden: {name}\n🎯 Kime: {to}\n\n🔒 <i>Kapalı — sadece alıcı açabilir</i>",
+           "card_open": "📭 <b>Zarf açıldı</b>\n\n👤 Kimden: {name}\n🎯 Kime: {to}\n\n✅ <i>Fısıltı ulaştı</i>",
+           "open": "🔓 Zarfı aç", "reply": "↩️ Fısıltıyla yanıtla",
+           "dm": "💌 <b>{name} kişisinden fısıltı</b>\n\n<blockquote>{text}</blockquote>",
+           "dm_self": "🪞 <b>{to} kişisine fısıltın</b>\n\n<blockquote>{text}</blockquote>",
+           "no": "🚫 Bu zarf sana ait değil", "gone": "⌛ Bu fısıltının süresi doldu",
+           "old": "Eski tür fısıltı. Göndericiden yeniden göndermesini iste",
            "how": "Fısıltıyı yaz, sonra @kullanıcı", "long": "Çok uzun, sınır {n} karakter"},
 }
 
 
-# تصاميم رسالة الهمسة (نص الرسالة، نص الزر) — يُختار أحدها عشوائيًا
-WHISPER_STYLES = {
-    "en": [
-        ("💌 <b>You've got a secret whisper!</b>\n\n👤 From: {name}\n🎯 For: {to}\n\n<i>Only you can open it… just once.</i>",
-         "💌 Open My Whisper"),
-        ("🤫 <b>Psst… {to}!</b>\n\n{name} has something to tell you.\n\n🔒 <i>One look, then it's gone.</i>",
-         "👀 Peek at the Secret"),
-        ("✨ ─── <b>SECRET MESSAGE</b> ─── ✨\n\n{name} ➜ {to}\n\n⏳ <i>Can be seen only once.</i>",
-         "🔮 Reveal the Magic"),
-        ("🕵️ <b>Top Secret</b>\n\nAgent {name} sent a classified note to {to}.\n\n💣 <i>Self-destructs after reading.</i>",
-         "🗝 Unlock the File"),
-        ("🌙 <b>A whisper in the dark…</b>\n\n{to}, {name} left a few words just for you.",
-         "🌟 Hear the Whisper"),
-    ],
-    "ar": [
-        ('💌 <b>وصلتك همسة سرية!</b>\n\n👤 من: {name}\n🎯 إلى: {to}\n\n<i>لا يفتحها غيرك… ومرة واحدة فقط.</i>',
-         '💌 افتح همستي'),
-        ('🤫 <b>بسسس… {to}!</b>\n\n{name} لديه ما يقوله لك.\n\n🔒 <i>نظرة واحدة ثم تختفي.</i>',
-         '👀 ألقِ نظرة على السر'),
-        ('✨ ─── <b>رسالة سرية</b> ─── ✨\n\nمن: {name}\nإلى: {to}\n\n⏳ <i>تُرى مرة واحدة فقط.</i>',
-         '🔮 اكشف السحر'),
-        ('🕵️ <b>سري للغاية</b>\n\nالعميل {name} أرسل ملفًا سريًا إلى {to}.\n\n💣 <i>يُدمَّر ذاتيًا بعد القراءة.</i>',
-         '🗝 افتح الملف'),
-        ('🌙 <b>همسة في العتمة…</b>\n\n{to}، ترك لك {name} كلمات لك وحدك.',
-         '🌟 استمع للهمسة'),
-    ],
-    "fr": [
-        ("💌 <b>Vous avez un secret !</b>\n\n👤 De : {name}\n🎯 Pour : {to}\n\n<i>Vous seul pouvez l'ouvrir… une fois.</i>",
-         '💌 Ouvrir mon secret'),
-        ('🤫 <b>Psst… {to} !</b>\n\n{name} a quelque chose à vous dire.\n\n🔒 <i>Un regard, puis il disparaît.</i>',
-         '👀 Voir le secret'),
-        ('✨ ─── <b>MESSAGE SECRET</b> ─── ✨\n\n{name} ➜ {to}\n\n⏳ <i>Visible une seule fois.</i>',
-         '🔮 Révéler la magie'),
-        ("🕵️ <b>Top secret</b>\n\nL'agent {name} a envoyé une note à {to}.\n\n💣 <i>S'autodétruit après lecture.</i>",
-         '🗝 Ouvrir le dossier'),
-        ('🌙 <b>Un murmure dans la nuit…</b>\n\n{to}, {name} vous a laissé quelques mots.',
-         '🌟 Écouter le murmure'),
-    ],
-    "tr": [
-        ('💌 <b>Gizli bir fısıltın var!</b>\n\n👤 Kimden: {name}\n🎯 Kime: {to}\n\n<i>Sadece sen açabilirsin… bir kez.</i>',
-         '💌 Fısıltımı aç'),
-        ('🤫 <b>Pşşt… {to}!</b>\n\n{name} sana bir şey söyleyecek.\n\n🔒 <i>Bir bakış, sonra kaybolur.</i>',
-         '👀 Sırra göz at'),
-        ('✨ ─── <b>GİZLİ MESAJ</b> ─── ✨\n\n{name} ➜ {to}\n\n⏳ <i>Yalnızca bir kez görülür.</i>',
-         '🔮 Sihri göster'),
-        ('🕵️ <b>Çok gizli</b>\n\nAjan {name}, {to} için gizli bir not gönderdi.\n\n💣 <i>Okununca yok olur.</i>',
-         '🗝 Dosyayı aç'),
-        ('🌙 <b>Karanlıkta bir fısıltı…</b>\n\n{to}, {name} sana birkaç söz bıraktı.',
-         '🌟 Fısıltıyı dinle'),
-    ],
-}
-WHISPER_DONE = {'ar': '✅ تم فتح الهمسة', 'en': '✅ Whisper opened', 'fr': '✅ Secret ouvert', 'tr': '✅ Fısıltı açıldı'}
+def wtl(lang, key, **kw):
+    return WT.get(lang, WT["en"])[key].format(**kw)
 
 
-def whisper_body(lang, body, name, to):
+def wt(user, key, **kw):
+    code = (getattr(user, "language_code", None) or "ar")[:2]
+    return WT.get(code, WT["ar"])[key].format(**kw)
+
+
+def whisper_fmt(lang, key, **kw):
     """في العربية: كل سطر يبدأ من اليمين، والأسماء والمعرّفات معزولة حتى لا تقلب ترتيب الجملة."""
     if lang != "ar":
-        return body.format(name=name, to=to)
-    out = body.format(name=f"\u2068{name}\u2069", to=f"\u2068{to}\u2069")
+        return wtl(lang, key, **kw)
+    kw = {k: (f"\u2068{v}\u2069" if k in ("name", "to") else v) for k, v in kw.items()}
+    out = wtl(lang, key, **kw)
     return "\n".join("\u200f" + line if line else line for line in out.split("\n"))
 
 
@@ -2597,12 +2578,7 @@ def whisper_lang(user, text):
     if re.search(r"[\u0600-\u06FF]", text):
         return "ar"
     code = (getattr(user, "language_code", None) or "en")[:2]
-    return code if code in WHISPER_STYLES and code != "ar" else "en"
-
-
-def wt(user, key, **kw):
-    code = (getattr(user, "language_code", None) or "ar")[:2]
-    return WT.get(code, WT["ar"])[key].format(**kw)
+    return code if code in WT and code != "ar" else "en"
 
 
 def _wcrypt(raw, nonce):
@@ -2639,6 +2615,10 @@ def whisper_save(wid):
     return store.get(wid)
 
 
+def whisper_text(w):
+    return _wcrypt(base64.b64decode(w["t"]), bytes.fromhex(w["n"])).decode()
+
+
 async def whisper_query(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     iq = update.inline_query
     u = iq.from_user
@@ -2648,58 +2628,66 @@ async def whisper_query(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         hint = wt(u, "long", n=WHISPER_MAX) if len(text) > WHISPER_MAX else wt(u, "how")
         item = InlineQueryResultArticle(
             id="help", title=hint, description=f"@{ctx.bot.username} hello @username",
-            input_message_content=InputTextMessageContent(f"🤫 @{ctx.bot.username} + text + @username"))
+            input_message_content=InputTextMessageContent(f"💌 @{ctx.bot.username} + text + @username"))
         return await iq.answer([item], cache_time=0, is_personal=True)
     wid = os.urandom(12).hex()  # معرّف فريد لكل همسة
     nonce = os.urandom(12)
-    whisper_drafts.pop(wid, None)
-    whisper_drafts[wid] = {"f": u.id, "to": to, "l": whisper_lang(u, text), "n": nonce.hex(),
-                           "t": base64.b64encode(_wcrypt(text.encode(), nonce)).decode()}
+    lang = whisper_lang(u, text)
+    name = mention_id(u.id, u.full_name)
+    whisper_drafts[wid] = {"f": u.id, "fu": u.username or "", "nm": name, "to": to, "l": lang,
+                           "n": nonce.hex(), "t": base64.b64encode(_wcrypt(text.encode(), nonce)).decode()}
     while len(whisper_drafts) > 2000:
         whisper_drafts.pop(next(iter(whisper_drafts)))
-    name = mention_id(u.id, u.full_name)
-    lang = whisper_lang(u, text)
-    body, button = WHISPER_STYLES[lang][int(wid, 16) % len(WHISPER_STYLES[lang])]
     item = InlineQueryResultArticle(
         id=wid, title=wt(u, "title", to=to), description=wt(u, "desc"),
         input_message_content=InputTextMessageContent(
-            whisper_body(lang, body, name, html.escape(to)), parse_mode="HTML"),
-        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton(button, callback_data=f"wh:{wid}")]]))
+            whisper_fmt(lang, "card", name=name, to=html.escape(to)), parse_mode="HTML"),
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton(
+            wtl(lang, "open"), url=f"https://t.me/{ctx.bot.username}?start=w_{wid}")]]))
     await iq.answer([item], cache_time=0, is_personal=True)
 
 
 async def whisper_chosen(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    whisper_save(update.chosen_inline_result.result_id)
+    r = update.chosen_inline_result
+    w = whisper_save(r.result_id)
+    if w and r.inline_message_id:  # يلزم تفعيل Inline Feedback من BotFather ليتحول الظرف إلى «مفتوح»
+        w["im"] = r.inline_message_id
+        touch()
 
 
-async def whisper_press(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query
-    u = q.from_user
-    wid = q.data.partition(":")[2]
+async def whisper_open(m, u, wid, ctx):
+    """يُستدعى من /start w_<id>: يسلّم الهمسة في الخاص للمستلم (أو للمرسل لمراجعتها)."""
     w = whisper_save(wid)
     if not w:
-        return await q.answer(wt(u, "gone"), show_alert=True)
-    to = w["to"]
-    if to.startswith("@"):
-        is_target = (u.username or "").lower() == to[1:].lower()
-    else:
-        is_target = str(u.id) == to
-    if u.id == w["f"] and "t" in w:  # المرسل يرى همسته بلا حدود، ولا تُحسب قراءة
-        text = _wcrypt(base64.b64decode(w["t"]), bytes.fromhex(w["n"])).decode()
-        return await q.answer(text, show_alert=True)
+        return await m.reply_text(wt(u, "gone"))
+    lang, to = w.get("l", "en"), w["to"]
+    is_target = ((u.username or "").lower() == to[1:].lower()) if to.startswith("@") else str(u.id) == to
+    if u.id == w["f"]:  # المرسل يراجع همسته دون أن تُحسب قراءة
+        return await m.reply_text(
+            whisper_fmt(lang, "dm_self", to=html.escape(to), text=html.escape(whisper_text(w))),
+            parse_mode="HTML", protect_content=True)
     if not is_target:
-        return await q.answer(wt(u, "no"), show_alert=True)
-    if w.get("read"):  # فُتحت من قبل
-        return await q.answer(wt(u, "used"), show_alert=True)
-    text = _wcrypt(base64.b64decode(w["t"]), bytes.fromhex(w["n"])).decode()
-    w["read"] = True   # تُعلَّم قبل أي انتظار حتى لا تفتحها ضغطتان متتاليتان
-    touch()
-    await q.answer(text, show_alert=True)
-    try:
-        await q.edit_message_reply_markup(InlineKeyboardMarkup(
-            [[InlineKeyboardButton(WHISPER_DONE[w.get("l", "en")], callback_data=q.data)]]))
-    except Exception as e:
-        log.warning("whisper edit failed: %s", e)
+        return await m.reply_text(wtl(lang, "no"))
+    ref = f"@{w['fu']}" if w.get("fu") else str(w["f"])
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton(wtl(lang, "reply"), switch_inline_query=f"{ref} ")]])
+    await m.reply_text(
+        whisper_fmt(lang, "dm", name=w.get("nm", ""), text=html.escape(whisper_text(w))),
+        parse_mode="HTML", reply_markup=kb, protect_content=True)
+    if not w.get("read"):  # أول فتح: نحدّث الظرف في المجموعة
+        w["read"] = True
+        touch()
+        if w.get("im"):
+            try:
+                await ctx.bot.edit_message_text(
+                    whisper_fmt(lang, "card_open", name=w.get("nm", ""), to=html.escape(to)),
+                    inline_message_id=w["im"], parse_mode="HTML")
+            except Exception as e:
+                log.warning("whisper card edit failed: %s", e)
+
+
+async def whisper_legacy(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """أزرار الهمسات القديمة (wh:) التي أُرسلت قبل التحديث."""
+    await update.callback_query.answer(wt(update.callback_query.from_user, "old"), show_alert=True)
 
 
 # =====================================================================
@@ -2716,6 +2704,8 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             except Exception:
                 title = ""
             return await m.reply_text(tr(cid, "rules_dm", group=title, rules=cfg(cid)["rules"]))
+    if re.fullmatch(r"w_[0-9a-f]{24}", arg):  # فتح ظرف همسة
+        return await whisper_open(m, update.effective_user, arg[2:], ctx)
     await m.reply_text(tr(None, "start"))
 
 
@@ -2758,7 +2748,7 @@ app.add_error_handler(on_error)
 app.add_handler(CommandHandler("start", start, filters.ChatType.PRIVATE))
 app.add_handler(InlineQueryHandler(whisper_query))
 app.add_handler(ChosenInlineResultHandler(whisper_chosen))
-app.add_handler(CallbackQueryHandler(whisper_press, pattern=r"^wh:"))
+app.add_handler(CallbackQueryHandler(whisper_legacy, pattern=r"^wh:"))
 app.add_handler(MessageHandler(G & (filters.StatusUpdate.NEW_CHAT_MEMBERS | filters.StatusUpdate.LEFT_CHAT_MEMBER), service))
 app.add_handler(ChatMemberHandler(member_update, ChatMemberHandler.CHAT_MEMBER))
 app.add_handler(ChatMemberHandler(my_member_update, ChatMemberHandler.MY_CHAT_MEMBER))
