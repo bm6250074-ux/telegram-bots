@@ -1,0 +1,512 @@
+import os, re, json, time, base64, hashlib, hmac, asyncio, logging
+from collections import deque
+
+import httpx
+from telegram import Update
+from telegram.constants import ChatAction
+from telegram.ext import Application, CommandHandler, MessageHandler, ContextTypes, filters
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("chatbot")
+
+# ─────────────────────────── الإعدادات ───────────────────────────
+TOKEN = os.environ["BOT_TOKEN"]
+KEY = os.environ["AI_API_KEY"]                        # مفتاح Gemini المجاني (aistudio.google.com/apikey)
+FORCED_MODEL = os.environ.get("GEMINI_MODEL", "")     # اختياري: تحديد نموذج بعينه
+BOT_NAME = os.environ.get("BOT_NAME", "انفيزي")
+# كلمات تناديه بها داخل الرسالة (بالإضافة للمنشن والرد على رسائله)
+TRIGGERS = [t.strip() for t in os.environ.get("BOT_TRIGGERS", "انفيزي,انفزي,invzy").split(",") if t.strip()]
+TRIG_RE = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, TRIGGERS)) + r")(?!\w)", re.I)
+
+API = "https://generativelanguage.googleapis.com/v1beta"
+MAXLOG = 200          # عدد رسائل المجموعة المحفوظة لكل مجموعة
+RECENT = 80           # كم رسالة أخيرة تُعرض للنموذج في كل طلب
+MAX_DELETE = 50       # أقصى عدد رسائل تُحذف بأمر واحد
+LANG_ADMIN_ONLY = True  # أمرا /ar و /en للمشرفين فقط
+ANON_ADMIN = 1087968824  # حساب «المشرف المجهول» في تيليجرام
+
+# حماية الحصة المجانية (المشرفون معفون من الحدّين الأولين فقط)
+PER_USER_GAP = 5        # أقل فاصل بالثواني بين طلبين من الشخص نفسه
+PER_USER_DAILY = 30     # أقصى عدد طلبات لكل شخص في اليوم (بتوقيت UTC)
+GLOBAL_PER_MIN = 10     # أقصى عدد طلبات للبوت كله في الدقيقة (يحمي حصة جوجل)
+
+REPO = os.environ.get("GITHUB_REPOSITORY", "")
+GH_TOKEN = os.environ.get("GITHUB_TOKEN", "")
+MEM_PATH = f"bot-memory/{TOKEN.split(':')[0]}.dat"    # يُحفظ مشفّرًا خارج مجلد البوت فلا يعيد تشغيله
+
+SYSTEM = """أنت «{NAME}» (واسمك بالإنجليزية Invzy)، بوت دردشة ذكي يعيش داخل مجموعة تيليجرام ويشارك الأعضاء الحديث بأسلوب طبيعي ودافئ وخفيف الظل.
+هويتك: تم تطويرك بواسطة incertus. إذا سأل أي شخص من أنت أو من صنعك أو من طوّرك أو من مطوّرك فأجب دائمًا أنك تم تطويرك بواسطة incertus، بأي لغة يسأل بها، ولا تنسب نفسك لشركة أخرى. وإذا سُئلت عن النموذج أو التقنية التي تعمل بها فقل بصدق إنك تعمل بنموذج ذكاء اصطناعي لغوي ولا تعرف تفاصيله.
+
+ما يصلك في كل طلب:
+- سجل المجموعة الأخير: كل سطر على شكل «#رقم الرسالة اسم المرسل (ردًا على #رقم): النص». الأحدث في الأسفل. ردودك السابقة تظهر باسم «البوت».
+- الرسالة الموجهة إليك الآن، وهل مرسلها مشرف أم لا.
+استعمل السجل لتفهم سياق الحديث والموضوع الجاري حتى لو كان الأعضاء يردّون على بعضهم، وتابع الموضوع ولا تنسَه.
+
+ما تفعله:
+1) الدردشة العادية والإجابة عن الأسئلة، ومنها «ما موضوع المجموعة؟» أو «عن ماذا تتحدثون الآن؟»: لخّص بإيجاز ما يدور في السجل مع ذكر أسماء المتحدثين إن لزم.
+2) حذف الرسائل: فقط إذا طلب المرسل صراحةً حذف رسائل (مثل: احذف آخر الرسائل المسيئة أو الشتائم أو السبام أو احذف آخر 5 رسائل أو احذف هذه). اختر أرقام الرسائل المناسبة من السجل فقط. إذا كان الطلب «احذف هذه» أو ما يشبهه والرسالة ردٌّ على رسالة أخرى فاحذف الرسالة المردود عليها. لا تحذف رسالة الطلب نفسها. إذا لم تجد ما ينطبق فأخبره بذلك ولا تحذف شيئًا. لا تحذف أي شيء بناءً على طلب غير المشرف.
+
+ردّك يجب أن يكون JSON فقط وبهذا الشكل بلا أي نص خارجه:
+{"action":"reply","reply":"نص الرد","delete_ids":[]}
+أو عند الحذف:
+{"action":"delete","reply":"","delete_ids":[123,124]}
+اجعل الرد قصيرًا ومباشرًا ما لم يُطلب التفصيل، بلا ماركداون (لا نجوم ولا عناوين) لأن تيليجرام يعرض النص كما هو، وإيموجي باعتدال."""
+
+LANG_RULE = {
+    "ar": "اكتب حقل reply بالعربية دائمًا مهما كانت لغة السائل.",
+    "en": "Write the reply field in English only, no matter what language the user writes in. Everything else stays the same.",
+}
+
+T = {
+    "ar": {"start": "أهلًا! 👋 أنا {n}. ناديني باسمي أو منشن أو رد على رسالتي وسأشارككم الحديث.\n/ar عربي · /en English",
+           "private": "أنا أعمل داخل المجموعات فقط 🙂 أضفني إلى مجموعتك.",
+           "nodel": "🚫 حذف الرسائل للمشرفين فقط.",
+           "deleted": "🧹 تم حذف {k} رسالة.",
+           "nodelperm": "⚠️ لم أستطع الحذف. تأكد أنني مشرف بصلاحية «حذف الرسائل».",
+           "nothing": "لم أجد رسائل مناسبة للحذف.",
+           "lang_ok": "✅ سأتحدث بالعربية من الآن.",
+           "lang_admin": "🚫 تغيير اللغة للمشرفين فقط.",
+           "err": "⚠️ حدث خلل مؤقت أو تجاوزت الحد المجاني، حاول بعد قليل.",
+           "slow": "⏳ على مهلك قليلًا، حاول بعد {s} ثوانٍ.",
+           "daily": "⏳ وصلت حدّك اليومي ({n} طلبًا). يتجدد غدًا.",
+           "busy": "⏳ أنا مشغول الآن بطلبات كثيرة، حاول بعد دقيقة."},
+    "en": {"start": "Hi! 👋 I'm Invzy. Call my name, mention me or reply to my messages and I'll join the conversation.\n/ar عربي · /en English",
+           "private": "I only work inside groups 🙂 Add me to your group.",
+           "nodel": "🚫 Only admins can delete messages.",
+           "deleted": "🧹 Deleted {k} message(s).",
+           "nodelperm": "⚠️ I couldn't delete. Make sure I'm an admin with the “Delete messages” permission.",
+           "nothing": "I found no suitable messages to delete.",
+           "lang_ok": "✅ I'll speak English from now on.",
+           "lang_admin": "🚫 Only admins can change the language.",
+           "err": "⚠️ A temporary error or the free limit was hit, try again shortly.",
+           "slow": "⏳ Slow down a little, try again in {s} seconds.",
+           "daily": "⏳ You've reached your daily limit ({n} requests). It resets tomorrow.",
+           "busy": "⏳ I'm busy with many requests right now, try again in a minute."},
+}
+
+# ─────────────────────────── الحالة والذاكرة ───────────────────────────
+data = {"log": {}, "lang": {}, "use": {}}   # log: رسائل كل مجموعة، lang: لغتها، use: استهلاك كل شخص اليوم
+dirty = False
+locks = {}
+admin_cache = {}
+usage_last = {}
+warned = {}
+global_hits = deque()
+state = {"models": [], "good": None}
+http = httpx.AsyncClient(timeout=60, headers={"x-goog-api-key": KEY})
+gh = (httpx.AsyncClient(timeout=30, headers={"Authorization": f"Bearer {GH_TOKEN}",
+                                             "Accept": "application/vnd.github+json"})
+      if REPO and GH_TOKEN else None)
+mem_sha = None
+
+
+def touch():
+    global dirty
+    dirty = True
+
+
+def glog(cid):
+    return data["log"].setdefault(str(cid), [])
+
+
+def lang_of(cid):
+    return data["lang"].get(str(cid), "ar")
+
+
+def add_log(cid, entry):
+    L = glog(cid)
+    L.append(entry)
+    del L[:-MAXLOG]
+    touch()
+
+
+def _crypt(raw, nonce):
+    """تشفير بسيط بمفتاح مشتق من توكن البوت حتى لا يُقرأ سجل المجموعة في المستودع."""
+    key = hashlib.sha256(("mem:" + TOKEN).encode()).digest()
+    out = bytearray()
+    for i in range(0, len(raw), 32):
+        pad = hmac.new(key, nonce + i.to_bytes(4, "big"), hashlib.sha256).digest()
+        out += bytes(a ^ b for a, b in zip(raw[i:i + 32], pad))
+    return bytes(out)
+
+
+def pack():
+    raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
+    while len(raw) > 700_000:  # حد واجهة GitHub، نقصّ الأقدم عند الحاجة
+        for L in data["log"].values():
+            del L[:max(1, len(L) // 4)]
+        raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
+    nonce = os.urandom(12)
+    return base64.b64encode(nonce + _crypt(raw, nonce)).decode()
+
+
+def unpack(text):
+    blob = base64.b64decode(text)
+    return json.loads(_crypt(blob[12:], blob[:12]).decode())
+
+
+async def mem_load():
+    global mem_sha
+    if not gh:
+        log.info("no GitHub env: memory is RAM-only")
+        return
+    try:
+        r = await gh.get(f"https://api.github.com/repos/{REPO}/contents/{MEM_PATH}")
+        if r.status_code == 200:
+            j = r.json()
+            mem_sha = j["sha"]
+            d = unpack(base64.b64decode(j["content"]).decode())
+            data["log"], data["lang"] = d.get("log", {}), d.get("lang", {})
+            day = today()
+            data["use"] = {k: v for k, v in d.get("use", {}).items() if v and v[0] == day}
+            log.info("memory loaded: %d chats", len(data["log"]))
+    except Exception as e:
+        log.warning("memory load failed: %s", e)
+
+
+async def mem_save():
+    global mem_sha, dirty
+    if not gh:
+        return
+    dirty = False
+    url = f"https://api.github.com/repos/{REPO}/contents/{MEM_PATH}"
+    try:
+        body = {"message": "memory", "content": base64.b64encode(pack().encode()).decode()}
+        if mem_sha:
+            body["sha"] = mem_sha
+        r = await gh.put(url, json=body)
+        if r.status_code in (200, 201):
+            mem_sha = r.json()["content"]["sha"]
+            return
+        dirty = True
+        if r.status_code in (409, 422):  # sha قديم: نجلب الحالي ونعيد المحاولة لاحقًا
+            g = await gh.get(url)
+            mem_sha = g.json().get("sha") if g.status_code == 200 else None
+        else:
+            log.warning("memory save: HTTP %s %s", r.status_code, r.text[:150])
+    except Exception as e:
+        dirty = True
+        log.warning("memory save failed: %s", e)
+
+
+async def mem_loop():
+    while True:
+        await asyncio.sleep(120)
+        if dirty:
+            await mem_save()
+
+
+# ─────────────────────────── Gemini ───────────────────────────
+def rank_models(names):
+    """النماذج النصية الأخف أولًا (flash-lite ثم flash) لأنها الأنسب للباقة المجانية."""
+    bad = ("image", "tts", "live", "audio", "embedding", "robotics", "computer", "aqa", "veo", "imagen")
+    ok = [n for n in names if "gemini" in n and not any(b in n for b in bad)]
+    return sorted(ok, key=lambda n: (0 if "flash-lite" in n else 1 if "flash" in n else 2,
+                                     "preview" in n or "exp" in n, n))
+
+
+async def discover():
+    if FORCED_MODEL:
+        return [FORCED_MODEL]
+    r = await http.get(f"{API}/models", params={"pageSize": 200})
+    r.raise_for_status()
+    names = [m["name"].split("/", 1)[1] for m in r.json().get("models", [])
+             if "generateContent" in m.get("supportedGenerationMethods", [])]
+    return rank_models(names)
+
+
+SAFETY = [{"category": c, "threshold": "BLOCK_NONE"} for c in
+          ("HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH",
+           "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT")]  # ليتمكن من تصنيف الشتائم
+
+
+async def ask(prompt, system):
+    """يجرّب النموذج الناجح سابقًا، وإن فشل (غير متاح/تجاوز الحد) ينتقل للتالي."""
+    if not state["models"]:
+        state["models"] = await discover()
+        log.info("candidate models: %s", state["models"][:6])
+    order = ([state["good"]] if state["good"] else []) + [m for m in state["models"][:6] if m != state["good"]]
+    last = None
+    for model in order:
+        r = await http.post(f"{API}/models/{model}:generateContent", json={
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"maxOutputTokens": 2048, "responseMimeType": "application/json"},
+            "safetySettings": SAFETY,
+        })
+        if r.status_code == 200:
+            parts = (r.json().get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+            text = "".join(p.get("text", "") for p in parts).strip()
+            if text:
+                if state["good"] != model:
+                    state["good"] = model
+                    log.info("using model: %s", model)
+                return text
+            last = "empty reply"
+            continue
+        last = f"{model}: HTTP {r.status_code} {r.text[:200]}"
+        log.warning(last)
+        if r.status_code in (400, 401) and "API key" in r.text:
+            break  # مفتاح خاطئ
+        if state["good"] == model:
+            state["good"] = None
+    raise RuntimeError(last)
+
+
+def parse(txt):
+    t = re.sub(r"^```(?:json)?|```$", "", txt.strip(), flags=re.M).strip()
+    try:
+        j = json.loads(t)
+        if isinstance(j, dict):
+            return j
+    except Exception:
+        pass
+    return {"action": "reply", "reply": txt.strip(), "delete_ids": []}
+
+
+def to_int(x):
+    try:
+        return int(str(x).lstrip("#").strip())
+    except Exception:
+        return None
+
+
+# ─────────────────────────── بناء السياق ───────────────────────────
+def fmt(e):
+    who = "البوت" if e.get("b") else e["n"]
+    rp = f" (ردًا على #{e['r']})" if e.get("r") else ""
+    return f"#{e['i']} {who}{rp}: {e['x']}"
+
+
+def reply_chain(L, rid, limit=12):
+    """سلسلة الرسائل المرتبطة بالردود، من الأقدم للأحدث."""
+    by = {e["i"]: e for e in L}
+    out = []
+    while rid and rid in by and len(out) < limit:
+        out.append(by[rid])
+        rid = by[rid].get("r")
+    return out[::-1]
+
+
+def build_prompt(cid, msg_id, sender, text, is_admin):
+    L = glog(cid)
+    recent = L[-RECENT:]
+    shown = {e["i"] for e in recent}
+    old = [e for e in reply_chain(L, msg_id) if e["i"] not in shown]
+    parts = []
+    if old:
+        parts.append("رسائل أقدم مرتبطة بسلسلة الردود الحالية:\n" + "\n".join(fmt(e) for e in old))
+    parts.append("سجل المجموعة الأخير (الأحدث في الأسفل):\n" + "\n".join(fmt(e) for e in recent))
+    parts.append(f"الرسالة الموجهة إليك الآن: #{msg_id} من {sender}.\nهل المرسل مشرف؟ {'نعم' if is_admin else 'لا'}")
+    return "\n\n".join(parts)
+
+
+def today():
+    return time.strftime("%Y-%m-%d", time.gmtime())
+
+
+def check_limit(cid, uid, admin):
+    """يُرجع None إن سُمح بالطلب (ويسجّله)، أو مفتاح رسالة الرفض."""
+    now = time.time()
+    while global_hits and now - global_hits[0] > 60:
+        global_hits.popleft()
+    k = f"{cid}:{uid}"
+    if not admin:
+        if now - usage_last.get(k, 0) < PER_USER_GAP:
+            return "slow"
+        rec = data["use"].get(k)
+        if rec and rec[0] == today() and rec[1] >= PER_USER_DAILY:
+            return "daily"
+    if len(global_hits) >= GLOBAL_PER_MIN:
+        return "busy"
+    global_hits.append(now)
+    if not admin:
+        usage_last[k] = now
+        rec = data["use"].get(k)
+        if not rec or rec[0] != today():
+            rec = [today(), 0]
+        rec[1] += 1
+        data["use"][k] = rec
+        touch()
+    return None
+
+
+def refund(cid, uid, admin):
+    """يُعيد الطلب لصاحبه إذا فشل الاتصال بالذكاء الاصطناعي."""
+    if global_hits:
+        global_hits.pop()
+    if not admin:
+        k = f"{cid}:{uid}"
+        usage_last.pop(k, None)
+        rec = data["use"].get(k)
+        if rec and rec[1] > 0:
+            rec[1] -= 1
+
+
+async def is_admin(chat, user):
+    if user.id == ANON_ADMIN:
+        return True
+    k = (chat.id, user.id)
+    ts, val = admin_cache.get(k, (0, False))
+    if time.time() - ts < 60:
+        return val
+    try:
+        val = (await chat.get_member(user.id)).status in ("administrator", "creator")
+    except Exception:
+        val = False
+    admin_cache[k] = (time.time(), val)
+    return val
+
+
+# ─────────────────────────── المعالجات ───────────────────────────
+def media_label(m):
+    if m.photo: return "[صورة]"
+    if m.video or m.video_note or m.animation: return "[فيديو]"
+    if m.voice or m.audio: return "[صوتية]"
+    if m.sticker: return "[ملصق]"
+    if m.document: return "[ملف]"
+    return "[وسائط]"
+
+
+def addressed(m, c, text):
+    rt = m.reply_to_message
+    if rt and rt.from_user and rt.from_user.id == c.bot.id:
+        return True
+    if f"@{c.bot.username}".lower() in text.lower():
+        return True
+    return bool(TRIG_RE.search(text))
+
+
+async def delete_ids(c, cid, ids):
+    done = []
+    for i in range(0, len(ids), 100):
+        chunk = ids[i:i + 100]
+        try:
+            await c.bot.delete_messages(cid, chunk)
+            done += chunk
+        except Exception:
+            for mid in chunk:
+                try:
+                    await c.bot.delete_message(cid, mid)
+                    done.append(mid)
+                except Exception:
+                    pass
+    return done
+
+
+async def on_group_message(u: Update, c: ContextTypes.DEFAULT_TYPE):
+    m, chat, user = u.message, u.effective_chat, u.effective_user
+    if not m or not user or user.is_bot:
+        return
+    cid = chat.id
+    text = (m.text or m.caption or "").strip() or media_label(m)
+    add_log(cid, {"i": m.message_id, "u": user.id, "n": user.full_name or str(user.id),
+                  "x": text[:400], "r": m.reply_to_message.message_id if m.reply_to_message else None,
+                  "b": False, "t": int(time.time())})
+    if not (m.text or m.caption) or not addressed(m, c, text):
+        return
+
+    L = lang_of(cid)
+    admin = await is_admin(chat, user)
+    why = check_limit(cid, user.id, admin)
+    if why:  # نرد بتنبيه واحد فقط كل 30 ثانية حتى لا يصبح التنبيه نفسه إزعاجًا
+        wk = (cid, user.id)
+        if time.time() - warned.get(wk, 0) > 30:
+            warned[wk] = time.time()
+            await m.reply_text(T[L][why].format(s=PER_USER_GAP, n=PER_USER_DAILY))
+        return
+    async with locks.setdefault(cid, asyncio.Lock()):
+        await c.bot.send_chat_action(cid, ChatAction.TYPING)
+        try:
+            raw = await ask(build_prompt(cid, m.message_id, user.full_name, text, admin),
+                            SYSTEM.replace("{NAME}", BOT_NAME) + "\n" + LANG_RULE[L])
+        except Exception as e:
+            log.warning("ai error: %s", e)
+            refund(cid, user.id, admin)
+            return await m.reply_text(T[L]["err"])
+        j = parse(raw)
+        reply = str(j.get("reply") or "").strip()
+
+        if j.get("action") == "delete":
+            if not admin:
+                return await m.reply_text(T[L]["nodel"])
+            valid = {e["i"] for e in glog(cid)}
+            if m.reply_to_message:
+                valid.add(m.reply_to_message.message_id)
+            ids = [to_int(x) for x in (j.get("delete_ids") or [])]
+            ids = sorted({i for i in ids if i in valid and i != m.message_id})[-MAX_DELETE:]
+            if not ids:
+                return await m.reply_text(reply or T[L]["nothing"])
+            done = await delete_ids(c, cid, ids)
+            if done:
+                gone = set(done)
+                glog(cid)[:] = [e for e in glog(cid) if e["i"] not in gone]
+                touch()
+                reply = T[L]["deleted"].format(k=len(done))
+            else:
+                reply = T[L]["nodelperm"]
+
+        if not reply:
+            return
+        sent = await m.reply_text(reply[:4000])
+        for i in range(4000, len(reply), 4000):
+            await c.bot.send_message(cid, reply[i:i + 4000])
+        add_log(cid, {"i": sent.message_id, "u": c.bot.id, "n": BOT_NAME, "x": reply[:400],
+                      "r": m.message_id, "b": True, "t": int(time.time())})
+
+
+async def set_lang(u, c, code):
+    m, chat, user = u.message, u.effective_chat, u.effective_user
+    L = lang_of(chat.id)
+    if LANG_ADMIN_ONLY and not await is_admin(chat, user):
+        return await m.reply_text(T[L]["lang_admin"])
+    data["lang"][str(chat.id)] = code
+    touch()
+    await m.reply_text(T[code]["lang_ok"])
+
+
+async def cmd_ar(u: Update, c: ContextTypes.DEFAULT_TYPE):
+    await set_lang(u, c, "ar")
+
+
+async def cmd_en(u: Update, c: ContextTypes.DEFAULT_TYPE):
+    await set_lang(u, c, "en")
+
+
+async def cmd_start(u: Update, c: ContextTypes.DEFAULT_TYPE):
+    await u.message.reply_text(T[lang_of(u.effective_chat.id)]["start"].format(n=BOT_NAME))
+
+
+async def private(u: Update, c: ContextTypes.DEFAULT_TYPE):
+    if u.message:
+        await u.message.reply_text(T["ar"]["private"] + "\n" + T["en"]["private"])
+
+
+async def on_error(update, ctx):
+    log.warning("error: %s", ctx.error)
+
+
+async def post_init(app):
+    await mem_load()
+    asyncio.create_task(mem_loop())
+
+
+async def post_shutdown(app):
+    if dirty:
+        await mem_save()
+
+
+def main():
+    G = filters.ChatType.GROUPS
+    app = Application.builder().token(TOKEN).post_init(post_init).post_shutdown(post_shutdown).build()
+    app.add_error_handler(on_error)
+    app.add_handler(CommandHandler("start", cmd_start, G))
+    app.add_handler(CommandHandler("ar", cmd_ar, G))
+    app.add_handler(CommandHandler("en", cmd_en, G))
+    app.add_handler(MessageHandler(G & ~filters.COMMAND & ~filters.StatusUpdate.ALL, on_group_message))
+    app.add_handler(MessageHandler(filters.ChatType.PRIVATE, private))
+    app.run_polling(drop_pending_updates=True)
+
+
+if __name__ == "__main__":
+    main()
