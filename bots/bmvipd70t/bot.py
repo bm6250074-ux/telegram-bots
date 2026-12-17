@@ -2584,6 +2584,14 @@ WHISPER_STYLES = {
 WHISPER_DONE = {'ar': '✅ تم فتح الهمسة', 'en': '✅ Whisper opened', 'fr': '✅ Secret ouvert', 'tr': '✅ Fısıltı açıldı'}
 
 
+def whisper_body(lang, body, name, to):
+    """في العربية: كل سطر يبدأ من اليمين، والأسماء والمعرّفات معزولة حتى لا تقلب ترتيب الجملة."""
+    if lang != "ar":
+        return body.format(name=name, to=to)
+    out = body.format(name=f"\u2068{name}\u2069", to=f"\u2068{to}\u2069")
+    return "\n".join("\u200f" + line if line else line for line in out.split("\n"))
+
+
 def whisper_lang(user, text):
     """العربية إذا احتوى النص على حروف عربية، وإلا فلغة تطبيق المرسل."""
     if re.search(r"[\u0600-\u06FF]", text):
@@ -2655,7 +2663,7 @@ async def whisper_query(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     item = InlineQueryResultArticle(
         id=wid, title=wt(u, "title", to=to), description=wt(u, "desc"),
         input_message_content=InputTextMessageContent(
-            body.format(name=name, to=html.escape(to)), parse_mode="HTML"),
+            whisper_body(lang, body, name, html.escape(to)), parse_mode="HTML"),
         reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton(button, callback_data=f"wh:{wid}")]]))
     await iq.answer([item], cache_time=0, is_personal=True)
 
@@ -2676,13 +2684,15 @@ async def whisper_press(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         is_target = (u.username or "").lower() == to[1:].lower()
     else:
         is_target = str(u.id) == to
+    if u.id == w["f"] and "t" in w:  # المرسل يرى همسته بلا حدود، ولا تُحسب قراءة
+        text = _wcrypt(base64.b64decode(w["t"]), bytes.fromhex(w["n"])).decode()
+        return await q.answer(text, show_alert=True)
     if not is_target:
         return await q.answer(wt(u, "no"), show_alert=True)
     if w.get("read"):  # فُتحت من قبل
         return await q.answer(wt(u, "used"), show_alert=True)
     text = _wcrypt(base64.b64decode(w["t"]), bytes.fromhex(w["n"])).decode()
     w["read"] = True   # تُعلَّم قبل أي انتظار حتى لا تفتحها ضغطتان متتاليتان
-    w.pop("t", None)   # حذف النص المشفّر نهائيًا من التخزين
     touch()
     await q.answer(text, show_alert=True)
     try:
