@@ -2530,6 +2530,68 @@ WT = {
 }
 
 
+# تصاميم رسالة الهمسة (نص الرسالة، نص الزر) — يُختار أحدها عشوائيًا
+WHISPER_STYLES = {
+    "en": [
+        ("💌 <b>You've got a secret whisper!</b>\n\n👤 From: {name}\n🎯 For: {to}\n\n<i>Only you can open it… just once.</i>",
+         "💌 Open My Whisper"),
+        ("🤫 <b>Psst… {to}!</b>\n\n{name} has something to tell you.\n\n🔒 <i>One look, then it's gone.</i>",
+         "👀 Peek at the Secret"),
+        ("✨ ─── <b>SECRET MESSAGE</b> ─── ✨\n\n{name} ➜ {to}\n\n⏳ <i>Can be seen only once.</i>",
+         "🔮 Reveal the Magic"),
+        ("🕵️ <b>Top Secret</b>\n\nAgent {name} sent a classified note to {to}.\n\n💣 <i>Self-destructs after reading.</i>",
+         "🗝 Unlock the File"),
+        ("🌙 <b>A whisper in the dark…</b>\n\n{to}, {name} left a few words just for you.",
+         "🌟 Hear the Whisper"),
+    ],
+    "ar": [
+        ('💌 <b>وصلتك همسة سرية!</b>\n\n👤 من: {name}\n🎯 إلى: {to}\n\n<i>لا يفتحها غيرك… ومرة واحدة فقط.</i>',
+         '💌 افتح همستي'),
+        ('🤫 <b>بسسس… {to}!</b>\n\n{name} لديه ما يقوله لك.\n\n🔒 <i>نظرة واحدة ثم تختفي.</i>',
+         '👀 ألقِ نظرة على السر'),
+        ('✨ ─── <b>رسالة سرية</b> ─── ✨\n\nمن: {name}\nإلى: {to}\n\n⏳ <i>تُرى مرة واحدة فقط.</i>',
+         '🔮 اكشف السحر'),
+        ('🕵️ <b>سري للغاية</b>\n\nالعميل {name} أرسل ملفًا سريًا إلى {to}.\n\n💣 <i>يُدمَّر ذاتيًا بعد القراءة.</i>',
+         '🗝 افتح الملف'),
+        ('🌙 <b>همسة في العتمة…</b>\n\n{to}، ترك لك {name} كلمات لك وحدك.',
+         '🌟 استمع للهمسة'),
+    ],
+    "fr": [
+        ("💌 <b>Vous avez un secret !</b>\n\n👤 De : {name}\n🎯 Pour : {to}\n\n<i>Vous seul pouvez l'ouvrir… une fois.</i>",
+         '💌 Ouvrir mon secret'),
+        ('🤫 <b>Psst… {to} !</b>\n\n{name} a quelque chose à vous dire.\n\n🔒 <i>Un regard, puis il disparaît.</i>',
+         '👀 Voir le secret'),
+        ('✨ ─── <b>MESSAGE SECRET</b> ─── ✨\n\n{name} ➜ {to}\n\n⏳ <i>Visible une seule fois.</i>',
+         '🔮 Révéler la magie'),
+        ("🕵️ <b>Top secret</b>\n\nL'agent {name} a envoyé une note à {to}.\n\n💣 <i>S'autodétruit après lecture.</i>",
+         '🗝 Ouvrir le dossier'),
+        ('🌙 <b>Un murmure dans la nuit…</b>\n\n{to}, {name} vous a laissé quelques mots.',
+         '🌟 Écouter le murmure'),
+    ],
+    "tr": [
+        ('💌 <b>Gizli bir fısıltın var!</b>\n\n👤 Kimden: {name}\n🎯 Kime: {to}\n\n<i>Sadece sen açabilirsin… bir kez.</i>',
+         '💌 Fısıltımı aç'),
+        ('🤫 <b>Pşşt… {to}!</b>\n\n{name} sana bir şey söyleyecek.\n\n🔒 <i>Bir bakış, sonra kaybolur.</i>',
+         '👀 Sırra göz at'),
+        ('✨ ─── <b>GİZLİ MESAJ</b> ─── ✨\n\n{name} ➜ {to}\n\n⏳ <i>Yalnızca bir kez görülür.</i>',
+         '🔮 Sihri göster'),
+        ('🕵️ <b>Çok gizli</b>\n\nAjan {name}, {to} için gizli bir not gönderdi.\n\n💣 <i>Okununca yok olur.</i>',
+         '🗝 Dosyayı aç'),
+        ('🌙 <b>Karanlıkta bir fısıltı…</b>\n\n{to}, {name} sana birkaç söz bıraktı.',
+         '🌟 Fısıltıyı dinle'),
+    ],
+}
+WHISPER_DONE = {'ar': '✅ تم فتح الهمسة', 'en': '✅ Whisper opened', 'fr': '✅ Secret ouvert', 'tr': '✅ Fısıltı açıldı'}
+
+
+def whisper_lang(user, text):
+    """العربية إذا احتوى النص على حروف عربية، وإلا فلغة تطبيق المرسل."""
+    if re.search(r"[\u0600-\u06FF]", text):
+        return "ar"
+    code = (getattr(user, "language_code", None) or "en")[:2]
+    return code if code in WHISPER_STYLES and code != "ar" else "en"
+
+
 def wt(user, key, **kw):
     code = (getattr(user, "language_code", None) or "ar")[:2]
     return WT.get(code, WT["ar"])[key].format(**kw)
@@ -2583,16 +2645,18 @@ async def whisper_query(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     wid = os.urandom(12).hex()  # معرّف فريد لكل همسة
     nonce = os.urandom(12)
     whisper_drafts.pop(wid, None)
-    whisper_drafts[wid] = {"f": u.id, "to": to, "n": nonce.hex(),
+    whisper_drafts[wid] = {"f": u.id, "to": to, "l": whisper_lang(u, text), "n": nonce.hex(),
                            "t": base64.b64encode(_wcrypt(text.encode(), nonce)).decode()}
     while len(whisper_drafts) > 2000:
         whisper_drafts.pop(next(iter(whisper_drafts)))
     name = mention_id(u.id, u.full_name)
+    lang = whisper_lang(u, text)
+    body, button = WHISPER_STYLES[lang][int(wid, 16) % len(WHISPER_STYLES[lang])]
     item = InlineQueryResultArticle(
         id=wid, title=wt(u, "title", to=to), description=wt(u, "desc"),
         input_message_content=InputTextMessageContent(
-            wt(u, "sent", name=name, to=html.escape(to)), parse_mode="HTML"),
-        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton(wt(u, "btn"), callback_data=f"wh:{wid}")]]))
+            body.format(name=name, to=html.escape(to)), parse_mode="HTML"),
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton(button, callback_data=f"wh:{wid}")]]))
     await iq.answer([item], cache_time=0, is_personal=True)
 
 
@@ -2623,7 +2687,7 @@ async def whisper_press(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await q.answer(text, show_alert=True)
     try:
         await q.edit_message_reply_markup(InlineKeyboardMarkup(
-            [[InlineKeyboardButton(wt(u, "done"), callback_data=q.data)]]))
+            [[InlineKeyboardButton(WHISPER_DONE[w.get("l", "en")], callback_data=q.data)]]))
     except Exception as e:
         log.warning("whisper edit failed: %s", e)
 
