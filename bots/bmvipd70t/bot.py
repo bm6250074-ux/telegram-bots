@@ -1,5 +1,7 @@
 import os, re, json, time, html, base64, asyncio, logging, random, hashlib, hmac
 import urllib.request, urllib.error
+from telegram import (BotCommand, BotCommandScopeAllGroupChats, BotCommandScopeAllChatAdministrators,
+                      BotCommandScopeAllPrivateChats)
 from collections import defaultdict, deque
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
@@ -2721,7 +2723,75 @@ async def on_error(update, ctx: ContextTypes.DEFAULT_TYPE):
     log.warning("error: %s", ctx.error)
 
 
+
+# ───── قائمة الأوامر المقترحة التي تظهر عند كتابة «/» ─────
+# (الأمر، الوصف بالعربية، الوصف بالإنجليزية)
+CMD_RULES = [("rules", "قوانين المجموعة", "Group rules")]
+CMD_ADMIN = [
+    ("warn", "تحذير عضو", "Warn a member"),
+    ("unwarn", "إزالة تحذير واحد", "Remove one warning"),
+    ("resetwarns", "تصفير تحذيرات عضو", "Reset a member's warnings"),
+    ("warns", "عرض تحذيرات عضو", "Show a member's warnings"),
+    ("mute", "كتم عضو (مثل 30m أو 2h)", "Mute a member (e.g. 30m, 2h)"),
+    ("unmute", "إلغاء كتم عضو", "Unmute a member"),
+    ("ban", "حظر عضو", "Ban a member"),
+    ("unban", "إلغاء حظر عضو", "Unban a member"),
+    ("kick", "طرد عضو", "Kick a member"),
+    ("del", "حذف الرسالة المردود عليها", "Delete the replied message"),
+    ("settings", "لوحة الإعدادات واللغة", "Settings panel and language"),
+    ("lang", "تغيير لغة البوت", "Change bot language"),
+    ("help", "شرح كل الأوامر", "Show all commands"),
+    ("addword", "إضافة كلمات محظورة", "Add banned words"),
+    ("delword", "حذف كلمة محظورة", "Remove a banned word"),
+    ("words", "عرض الكلمات المحظورة", "List banned words"),
+    ("clearwords", "حذف كل الكلمات المحظورة", "Clear all banned words"),
+    ("allow", "السماح بروابط نطاق", "Allow links of a domain"),
+    ("disallow", "منع روابط نطاق", "Block links of a domain"),
+    ("rules", "عرض قوانين المجموعة", "Show group rules"),
+    ("setrules", "تعيين قوانين المجموعة", "Set group rules"),
+    ("setwelcome", "تعيين رسالة الترحيب", "Set welcome message"),
+    ("setbye", "تعيين رسالة الوداع", "Set goodbye message"),
+    ("setwelcomemedia", "وسائط الترحيب (بالرد على ملف)", "Welcome media (reply to a file)"),
+    ("setbyemedia", "وسائط الوداع", "Goodbye media"),
+    ("setwelcomebuttons", "أزرار تحت رسالة الترحيب", "Buttons under the welcome message"),
+    ("setbyebuttons", "أزرار تحت رسالة الوداع", "Buttons under the goodbye message"),
+    ("setperiodicbuttons", "أزرار الرسالة الدورية", "Buttons for periodic messages"),
+    ("setwarns", "الحد الأقصى للتحذيرات", "Max warnings"),
+    ("setspam", "ضبط حماية السبام", "Configure spam protection"),
+    ("setwordmute", "مدة كتم الكلمات المحظورة", "Banned-word mute duration"),
+    ("setautodel", "حذف ردود البوت تلقائيًا", "Auto-delete bot replies"),
+    ("setcaptcha", "مدة التحقق للأعضاء الجدد", "New-member captcha time"),
+    ("periodic", "الرسائل الدورية", "Periodic messages"),
+    ("addreply", "إضافة رد تلقائي", "Add an auto-reply"),
+    ("delreply", "حذف رد تلقائي", "Delete an auto-reply"),
+    ("replies", "عرض الردود التلقائية", "List auto-replies"),
+    ("setstreak", "أيام جائزة الوسم المتتالية", "Streak days for the badge"),
+    ("settz", "فرق التوقيت عن UTC", "Timezone offset from UTC"),
+    ("resolver", "حالة البحث عن المعرّفات", "Username resolver status"),
+    ("about", "معلومات عن البوت", "About the bot"),
+]
+CMD_PRIVATE = [("start", "بدء البوت", "Start the bot"),
+               ("groups", "اختيار المجموعة لإدارتها", "Choose a group to manage"),
+               ("settings", "لوحة الإعدادات", "Settings panel"),
+               ("help", "شرح كل الأوامر", "Show all commands")]
+
+
+async def register_commands(app):
+    """يسجّل الأوامر المقترحة: للأعضاء /rules فقط، وللمشرفين القائمة كاملة، وفي الخاص أوامر الإدارة."""
+    plan = [(BotCommandScopeAllGroupChats(), CMD_RULES),
+            (BotCommandScopeAllChatAdministrators(), CMD_ADMIN),
+            (BotCommandScopeAllPrivateChats(), CMD_PRIVATE)]
+    for scope, cmds in plan:
+        for lang, idx in ((None, 1), ("en", 2)):
+            try:
+                await app.bot.set_my_commands([BotCommand(c[0], c[idx]) for c in cmds],
+                                              scope=scope, language_code=lang)
+            except Exception as e:
+                log.warning("set_my_commands failed (%s/%s): %s", type(scope).__name__, lang, e)
+
+
 async def post_init(app):
+    await register_commands(app)
     for _ in range(5):
         await asyncio.to_thread(load)
         if loaded:
