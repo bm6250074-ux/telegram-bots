@@ -46,12 +46,15 @@ SYSTEM = """أنت «{NAME}» (واسمك بالإنجليزية Invzy)، بوت
 1) الدردشة العادية والإجابة عن الأسئلة، ومنها «ما موضوع المجموعة؟» أو «عن ماذا تتحدثون الآن؟»: لخّص بإيجاز ما يدور في السجل مع ذكر أسماء المتحدثين إن لزم.
 2) حذف الرسائل: فقط إذا طلب المرسل صراحةً حذف رسائل (مثل: احذف آخر الرسائل المسيئة أو الشتائم أو السبام أو احذف آخر 5 رسائل أو احذف هذه). اختر أرقام الرسائل المناسبة من السجل فقط. إذا كان الطلب «احذف هذه» أو ما يشبهه والرسالة ردٌّ على رسالة أخرى فاحذف الرسالة المردود عليها. لا تحذف رسالة الطلب نفسها. إذا لم تجد ما ينطبق فأخبره بذلك ولا تحذف شيئًا. لا تحذف أي شيء بناءً على طلب غير المشرف.
 لا تدّعِ أبدًا أنك حذفت شيئًا: الحذف لا يتم إلا بـ action=delete مع أرقام صحيحة، ولا تكتب نصًا عن الحذف في أي حالة أخرى.
-أسطر «[رسالة غير ظاهرة للبوت]» في السجل هي رسائل لم يستطع البوت قراءتها (غالبًا من بوتات أخرى، لأن تيليجرام لا يسلّم رسائل البوتات لبعضها)، ويمكنك حذفها بأرقامها عند الطلب. «الرسالة الأخيرة» تعني آخر رسالة قبل الطلب من عضو أو من بوت آخر (ظاهرة أو غير ظاهرة)، وتتجاهل رسائلك أنت وكل سطر موسوم «طلب موجّه للبوت». لا تحذف رسائلك أنت ولا الطلبات الموجهة إليك إلا بطلب صريح أو إذا ردّ المشرف عليها.
+أسطر «(بوت آخر)» هي رسائل بوتات أخرى ظاهرة لك ويمكنك قراءتها وحذفها بطلب المشرف، ولا تردّ عليها أبدًا.
+أسطر «[رسالة غير ظاهرة للبوت]» في السجل هي رسائل لم يستطع البوت قراءتها (غالبًا من بوتات أخرى، لأن تيليجرام لا يسلّم رسائل البوتات لبعضها)، ويمكنك حذفها بأرقامها عند الطلب. إذا طلب المشرف حذف «آخر N رسائل» أو «آخر رسالة» بشكل عام بغض النظر عن المرسل (مثل: احذف آخر 10 رسائل، احذف آخر رسالة بالمجموعة) فاستعمل action=delete مع purge_count=N (رقم صحيح، والكلمات مثل «عشر» تعني 10) واترك delete_ids فارغة؛ فالكود نفسه يحذف أحدث N رسالة موجودة مهما كان مرسلها، حتى رسائل بوتات أخرى لا تراها. أما إذا حدّد مرسلًا أو نوعًا أو محتوى (الشتائم، رسائل فلان، رسالة بوت معين) فاستعمل delete_ids، ولا تحذف رسائلك أنت ولا الطلبات الموجهة إليك إلا بطلب صريح أو إذا ردّ المشرف عليها.
 
 ردّك يجب أن يكون JSON فقط وبهذا الشكل بلا أي نص خارجه:
 {"action":"reply","reply":"نص الرد","delete_ids":[]}
 أو عند الحذف:
-{"action":"delete","reply":"","delete_ids":[123,124]}
+{"action":"delete","reply":"","delete_ids":[123,124],"purge_count":0}
+أو لحذف أحدث 10 رسائل مهما كان مرسلها:
+{"action":"delete","reply":"","delete_ids":[],"purge_count":10}
 اجعل الرد قصيرًا ومباشرًا ما لم يُطلب التفصيل، بلا ماركداون (لا نجوم ولا عناوين) لأن تيليجرام يعرض النص كما هو، وإيموجي باعتدال."""
 
 LANG_RULE = {
@@ -68,6 +71,8 @@ T = {
            "nodelperm": "⚠️ لم أستطع الحذف. تأكد أنني مشرف بصلاحية «حذف الرسائل».",
            "nothing": "لم أجد رسائل مناسبة للحذف.",
            "gone": "لم أجد الرسالة المطلوبة (ربما حُذفت بالفعل).",
+           "short": "ملاحظة: طلبت {n} ووجدت {k} فقط.",
+           "more": "… و{m} أخرى",
            "notdone": "لم أحذف شيئًا. اكتب مثلًا «انفيزي احذف آخر رسالة»، أو رد على الرسالة بكلمة «احذف هذه».",
            "lang_ok": "✅ سأتحدث بالعربية من الآن.",
            "lang_admin": "🚫 تغيير اللغة للمشرفين فقط.",
@@ -83,6 +88,8 @@ T = {
            "nodelperm": "⚠️ I couldn't delete. Make sure I'm an admin with the “Delete messages” permission.",
            "nothing": "I found no suitable messages to delete.",
            "gone": "I couldn't find that message (it may already be deleted).",
+           "short": "Note: you asked for {n} but only {k} were found.",
+           "more": "… and {m} more",
            "notdone": "I didn't delete anything. Try “Invzy delete the last message”, or reply to a message with “delete this”.",
            "lang_ok": "✅ I'll speak English from now on.",
            "lang_admin": "🚫 Only admins can change the language.",
@@ -288,6 +295,8 @@ def fmt(e):
     who = "البوت" if e.get("b") else e["n"]
     if e.get("q"):
         who += " (طلب موجّه للبوت)"
+    if e.get("bt"):
+        who += " (بوت آخر)"
     rp = f" (ردًا على #{e['r']})" if e.get("r") else ""
     return f"#{e['i']} {who}{rp}: {e['x']}"
 
@@ -443,12 +452,63 @@ async def delete_ids(c, cid, ids, gaps=(), spare=()):
     return done, errs
 
 
+MAX_PURGE = 50       # أقصى عدد لأمر «احذف آخر N رسائل»
+PURGE_SLACK = 100    # كم رقمًا غير موجود (محذوف سابقًا) نتجاوزه أثناء البحث
+
+
+async def purge(c, cid, msg_id, n):
+    """يحذف أحدث n رسالة موجودة قبل رسالة الطلب مهما كان مرسلها (حتى بوتات أخرى لا نراها)،
+    بالمشي للخلف على أرقام الرسائل وتجاوز الأرقام المحذوفة."""
+    done, errs, i, tries = [], [], msg_id - 1, 0
+    while len(done) < n and i > 0 and tries < n + PURGE_SLACK:
+        tries += 1
+        try:
+            await c.bot.delete_message(cid, i)
+            done.append(i)
+        except Exception as e:
+            err = str(e).lower()
+            errs.append(err)
+            if "rights" in err or "not enough" in err:  # لا صلاحية: لا فائدة من المتابعة
+                break
+        i -= 1
+    return done, errs
+
+
+def preview(cid, done, L):
+    """سطور تبيّن ما حُذف ليتحقق المشرف بنفسه."""
+    by = {e["i"]: e for e in glog(cid)}
+    out = []
+    for i in sorted(done, reverse=True)[:6]:
+        e = by.get(i)
+        out.append(f"• #{i} " + (f"{'البوت' if e.get('b') else e['n']}: «{e['x'][:40]}»".replace("\n", " ") if e else T[L]["unseen"]))
+    if len(done) > 6:
+        out.append(T[L]["more"].format(m=len(done) - 6))
+    return out
+
+
+async def say(m, cid, text, **kw):
+    """يردّ ويسجّل ردّ البوت في السجل، حتى لا يعدّ نفسه «رسالة غير ظاهرة» ويحذف ردوده القديمة."""
+    sent = await m.reply_text(text, **kw)
+    try:
+        add_log(cid, {"i": sent.message_id, "u": 0, "n": BOT_NAME, "x": text[:400],
+                      "r": m.message_id, "b": True, "t": int(time.time())})
+    except Exception:
+        pass
+    return sent
+
+
 async def on_group_message(u: Update, c: ContextTypes.DEFAULT_TYPE):
     m, chat, user = u.message, u.effective_chat, u.effective_user
-    if not m or not user or user.is_bot:
+    if not m or not user or user.id == c.bot.id:
         return
     cid = chat.id
     text = (m.text or m.caption or "").strip() or media_label(m)
+    if user.is_bot and user.id != ANON_ADMIN:
+        # رسائل البوتات الأخرى تصلنا فقط إذا فُعّل Bot-to-Bot Communication Mode. نسجّلها لنراها ونحذفها عند الطلب، ولا نردّ عليها أبدًا (منعًا للحلقات).
+        add_log(cid, {"i": m.message_id, "u": user.id, "n": user.full_name or str(user.id), "x": text[:400],
+                      "r": m.reply_to_message.message_id if m.reply_to_message else None,
+                      "b": False, "bt": True, "q": False, "t": int(time.time())})
+        return
     is_req = bool(m.text or m.caption) and addressed(m, c, text)
     add_log(cid, {"i": m.message_id, "u": user.id, "n": user.full_name or str(user.id),
                   "x": text[:400], "r": m.reply_to_message.message_id if m.reply_to_message else None,
@@ -463,7 +523,7 @@ async def on_group_message(u: Update, c: ContextTypes.DEFAULT_TYPE):
         wk = (cid, user.id)
         if time.time() - warned.get(wk, 0) > 30:
             warned[wk] = time.time()
-            await m.reply_text(T[L][why].format(s=PER_USER_GAP, n=PER_USER_DAILY))
+            await say(m, cid, T[L][why].format(s=PER_USER_GAP, n=PER_USER_DAILY))
         return
     async with locks.setdefault(cid, asyncio.Lock()):
         await c.bot.send_chat_action(cid, ChatAction.TYPING)
@@ -474,13 +534,30 @@ async def on_group_message(u: Update, c: ContextTypes.DEFAULT_TYPE):
         except Exception as e:
             log.warning("ai error: %s", e)
             refund(cid, user.id, admin)
-            return await m.reply_text(T[L]["err"])
+            return await say(m, cid, T[L]["err"])
         j = parse(raw)
         reply = str(j.get("reply") or "").strip()
 
         if j.get("action") == "delete":
             if not admin:
-                return await m.reply_text(T[L]["nodel"])
+                return await say(m, cid, T[L]["nodel"])
+            pc = to_int(j.get("purge_count")) if j.get("purge_count") else None
+            if pc and pc > 0:  # «احذف آخر N رسائل»: حذف حرفي لأحدث N رسالة بغض النظر عن المرسل
+                n = min(pc, MAX_PURGE)
+                done, errs = await purge(c, cid, m.message_id, n)
+                if done:
+                    lines = preview(cid, done, L)
+                    gone = set(done)
+                    glog(cid)[:] = [e for e in glog(cid) if e["i"] not in gone]
+                    touch()
+                    reply = T[L]["deleted"].format(k=len(done)) + "\n" + "\n".join(lines)
+                    if len(done) < n:
+                        reply += "\n" + T[L]["short"].format(n=n, k=len(done))
+                elif errs and all("not found" in e for e in errs):
+                    reply = T[L]["gone"]
+                else:
+                    reply = T[L]["nodelperm"]
+                return await say(m, cid, reply[:4000])
             valid = {e["i"] for e in glog(cid)} | set(gap_ids(cid, m.message_id))
             if m.reply_to_message:
                 valid.add(m.reply_to_message.message_id)
@@ -491,7 +568,7 @@ async def on_group_message(u: Update, c: ContextTypes.DEFAULT_TYPE):
             if not OWN_RE.search(text):  # لا نحذف رسائل البوت نفسه أو الطلبات الموجهة إليه إلا بطلب صريح أو بالرد عليها
                 ids = [i for i in ids if i == rid or not (by.get(i, {}).get("b") or by.get(i, {}).get("q"))]
             if not ids:
-                return await m.reply_text(T[L]["nothing"])  # لا نعتمد على نص النموذج حتى لا يدّعي حذفًا لم يحدث
+                return await say(m, cid, T[L]["nothing"])  # لا نعتمد على نص النموذج حتى لا يدّعي حذفًا لم يحدث
             gl, spare = scan(cid, m.message_id)
             gaps = set(gl)
             done, errs = await delete_ids(c, cid, ids, gaps, spare)
@@ -514,21 +591,20 @@ async def on_group_message(u: Update, c: ContextTypes.DEFAULT_TYPE):
             reply = T[L]["notdone"]
         if not reply:
             return
-        sent = await m.reply_text(reply[:4000])
+        sent = await say(m, cid, reply[:4000])
         for i in range(4000, len(reply), 4000):
             await c.bot.send_message(cid, reply[i:i + 4000])
-        add_log(cid, {"i": sent.message_id, "u": c.bot.id, "n": BOT_NAME, "x": reply[:400],
-                      "r": m.message_id, "b": True, "t": int(time.time())})
 
 
 async def set_lang(u, c, code):
     m, chat, user = u.message, u.effective_chat, u.effective_user
+    cid = chat.id
     L = lang_of(chat.id)
     if LANG_ADMIN_ONLY and not await is_admin(chat, user):
-        return await m.reply_text(T[L]["lang_admin"])
+        return await say(m, cid, T[L]["lang_admin"])
     data["lang"][str(chat.id)] = code
     touch()
-    await m.reply_text(T[code]["lang_ok"])
+    await say(m, cid, T[code]["lang_ok"])
 
 
 async def cmd_ar(u: Update, c: ContextTypes.DEFAULT_TYPE):
@@ -540,7 +616,7 @@ async def cmd_en(u: Update, c: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_start(u: Update, c: ContextTypes.DEFAULT_TYPE):
-    await u.message.reply_text(T[lang_of(u.effective_chat.id)]["start"].format(n=BOT_NAME))
+    await say(u.message, u.effective_chat.id, T[lang_of(u.effective_chat.id)]["start"].format(n=BOT_NAME))
 
 
 async def private(u: Update, c: ContextTypes.DEFAULT_TYPE):
