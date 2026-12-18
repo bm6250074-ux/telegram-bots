@@ -45,6 +45,8 @@ SYSTEM = """أنت «{NAME}» (واسمك بالإنجليزية Invzy)، بوت
 ما تفعله:
 1) الدردشة العادية والإجابة عن الأسئلة، ومنها «ما موضوع المجموعة؟» أو «عن ماذا تتحدثون الآن؟»: لخّص بإيجاز ما يدور في السجل مع ذكر أسماء المتحدثين إن لزم.
 2) حذف الرسائل: فقط إذا طلب المرسل صراحةً حذف رسائل (مثل: احذف آخر الرسائل المسيئة أو الشتائم أو السبام أو احذف آخر 5 رسائل أو احذف هذه). اختر أرقام الرسائل المناسبة من السجل فقط. إذا كان الطلب «احذف هذه» أو ما يشبهه والرسالة ردٌّ على رسالة أخرى فاحذف الرسالة المردود عليها. لا تحذف رسالة الطلب نفسها. إذا لم تجد ما ينطبق فأخبره بذلك ولا تحذف شيئًا. لا تحذف أي شيء بناءً على طلب غير المشرف.
+لا تدّعِ أبدًا أنك حذفت شيئًا: الحذف لا يتم إلا بـ action=delete مع أرقام صحيحة، ولا تكتب نصًا عن الحذف في أي حالة أخرى.
+أسطر «[رسالة غير ظاهرة للبوت]» في السجل هي رسائل لم يستطع البوت قراءتها (غالبًا من بوتات أخرى، لأن تيليجرام لا يسلّم رسائل البوتات لبعضها)، ويمكنك حذفها بأرقامها عند الطلب. «الرسالة الأخيرة» تعني أكبر رقم أقل من رقم رسالة الطلب، سواء كانت ظاهرة أم غير ظاهرة.
 
 ردّك يجب أن يكون JSON فقط وبهذا الشكل بلا أي نص خارجه:
 {"action":"reply","reply":"نص الرد","delete_ids":[]}
@@ -61,9 +63,10 @@ T = {
     "ar": {"start": "أهلًا! 👋 أنا {n}. ناديني باسمي أو منشن أو رد على رسالتي وسأشارككم الحديث.\n/ar عربي · /en English",
            "private": "أنا أعمل داخل المجموعات فقط 🙂 أضفني إلى مجموعتك.",
            "nodel": "🚫 حذف الرسائل للمشرفين فقط.",
-           "deleted": "🧹 تم حذف {k} رسالة.",
+           "deleted": "🧹 تم تنفيذ حذف {k} رسالة.",
            "nodelperm": "⚠️ لم أستطع الحذف. تأكد أنني مشرف بصلاحية «حذف الرسائل».",
            "nothing": "لم أجد رسائل مناسبة للحذف.",
+           "notdone": "لم أحذف شيئًا. اكتب مثلًا «انفيزي احذف آخر رسالة»، أو رد على الرسالة بكلمة «احذف هذه».",
            "lang_ok": "✅ سأتحدث بالعربية من الآن.",
            "lang_admin": "🚫 تغيير اللغة للمشرفين فقط.",
            "err": "⚠️ حدث خلل مؤقت أو تجاوزت الحد المجاني، حاول بعد قليل.",
@@ -73,9 +76,10 @@ T = {
     "en": {"start": "Hi! 👋 I'm Invzy. Call my name, mention me or reply to my messages and I'll join the conversation.\n/ar عربي · /en English",
            "private": "I only work inside groups 🙂 Add me to your group.",
            "nodel": "🚫 Only admins can delete messages.",
-           "deleted": "🧹 Deleted {k} message(s).",
+           "deleted": "🧹 Deletion done for {k} message(s).",
            "nodelperm": "⚠️ I couldn't delete. Make sure I'm an admin with the “Delete messages” permission.",
            "nothing": "I found no suitable messages to delete.",
+           "notdone": "I didn't delete anything. Try “Invzy delete the last message”, or reply to a message with “delete this”.",
            "lang_ok": "✅ I'll speak English from now on.",
            "lang_admin": "🚫 Only admins can change the language.",
            "err": "⚠️ A temporary error or the free limit was hit, try again shortly.",
@@ -264,6 +268,9 @@ def parse(txt):
     return {"action": "reply", "reply": txt.strip(), "delete_ids": []}
 
 
+CLAIM_RE = re.compile(r"\s*[✅🧹]?\s*(تم|لقد|قمت)\s+(ب)?(حذف|مسح)|\s*(done|deleted|i (have )?deleted)", re.I)
+
+
 def to_int(x):
     try:
         return int(str(x).lstrip("#").strip())
@@ -288,16 +295,31 @@ def reply_chain(L, rid, limit=12):
     return out[::-1]
 
 
-def build_prompt(cid, msg_id, sender, text, is_admin):
+GAP_WINDOW = 40  # نافذة أرقام الرسائل الأخيرة التي نبحث فيها عن رسائل لا يراها البوت
+
+
+def gap_ids(cid, msg_id):
+    """أرقام رسائل حديثة لا توجد في السجل: غالبًا من بوتات أخرى (تيليجرام لا يسلّمها لهذا البوت) أو خدمية."""
+    known = {e["i"] for e in glog(cid)}
+    return [i for i in range(max(1, msg_id - GAP_WINDOW), msg_id) if i not in known]
+
+
+def build_prompt(cid, msg_id, sender, text, is_admin, reply_id=None):
     L = glog(cid)
     recent = L[-RECENT:]
     shown = {e["i"] for e in recent}
     old = [e for e in reply_chain(L, msg_id) if e["i"] not in shown]
+    lines = [(e["i"], fmt(e)) for e in recent]
+    lines += [(i, f"#{i} [رسالة غير ظاهرة للبوت]") for i in gap_ids(cid, msg_id)]
+    lines.sort(key=lambda t: t[0])
     parts = []
     if old:
         parts.append("رسائل أقدم مرتبطة بسلسلة الردود الحالية:\n" + "\n".join(fmt(e) for e in old))
-    parts.append("سجل المجموعة الأخير (الأحدث في الأسفل):\n" + "\n".join(fmt(e) for e in recent))
-    parts.append(f"الرسالة الموجهة إليك الآن: #{msg_id} من {sender}.\nهل المرسل مشرف؟ {'نعم' if is_admin else 'لا'}")
+    parts.append("سجل المجموعة الأخير (الأحدث في الأسفل):\n" + "\n".join(t[1] for t in lines))
+    tail = f"الرسالة الموجهة إليك الآن: #{msg_id} من {sender}.\nهل المرسل مشرف؟ {'نعم' if is_admin else 'لا'}"
+    if reply_id:
+        tail += f"\nهذه الرسالة ردٌّ على الرسالة #{reply_id} (قد لا تكون ظاهرة للبوت)."
+    parts.append(tail)
     return "\n\n".join(parts)
 
 
@@ -418,7 +440,8 @@ async def on_group_message(u: Update, c: ContextTypes.DEFAULT_TYPE):
     async with locks.setdefault(cid, asyncio.Lock()):
         await c.bot.send_chat_action(cid, ChatAction.TYPING)
         try:
-            raw = await ask(build_prompt(cid, m.message_id, user.full_name, text, admin),
+            raw = await ask(build_prompt(cid, m.message_id, user.full_name, text, admin,
+                                         m.reply_to_message.message_id if m.reply_to_message else None),
                             SYSTEM.replace("{NAME}", BOT_NAME) + "\n" + LANG_RULE[L])
         except Exception as e:
             log.warning("ai error: %s", e)
@@ -430,13 +453,13 @@ async def on_group_message(u: Update, c: ContextTypes.DEFAULT_TYPE):
         if j.get("action") == "delete":
             if not admin:
                 return await m.reply_text(T[L]["nodel"])
-            valid = {e["i"] for e in glog(cid)}
+            valid = {e["i"] for e in glog(cid)} | set(gap_ids(cid, m.message_id))
             if m.reply_to_message:
                 valid.add(m.reply_to_message.message_id)
             ids = [to_int(x) for x in (j.get("delete_ids") or [])]
             ids = sorted({i for i in ids if i in valid and i != m.message_id})[-MAX_DELETE:]
             if not ids:
-                return await m.reply_text(reply or T[L]["nothing"])
+                return await m.reply_text(T[L]["nothing"])  # لا نعتمد على نص النموذج حتى لا يدّعي حذفًا لم يحدث
             done = await delete_ids(c, cid, ids)
             if done:
                 gone = set(done)
@@ -446,6 +469,8 @@ async def on_group_message(u: Update, c: ContextTypes.DEFAULT_TYPE):
             else:
                 reply = T[L]["nodelperm"]
 
+        if j.get("action") != "delete" and CLAIM_RE.match(reply):  # ادّعاء حذف بلا تنفيذ
+            reply = T[L]["notdone"]
         if not reply:
             return
         sent = await m.reply_text(reply[:4000])
