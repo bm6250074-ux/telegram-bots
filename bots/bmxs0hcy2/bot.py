@@ -46,7 +46,7 @@ SYSTEM = """أنت «{NAME}» (واسمك بالإنجليزية Invzy)، بوت
 1) الدردشة العادية والإجابة عن الأسئلة، ومنها «ما موضوع المجموعة؟» أو «عن ماذا تتحدثون الآن؟»: لخّص بإيجاز ما يدور في السجل مع ذكر أسماء المتحدثين إن لزم.
 2) حذف الرسائل: فقط إذا طلب المرسل صراحةً حذف رسائل (مثل: احذف آخر الرسائل المسيئة أو الشتائم أو السبام أو احذف آخر 5 رسائل أو احذف هذه). اختر أرقام الرسائل المناسبة من السجل فقط. إذا كان الطلب «احذف هذه» أو ما يشبهه والرسالة ردٌّ على رسالة أخرى فاحذف الرسالة المردود عليها. لا تحذف رسالة الطلب نفسها. إذا لم تجد ما ينطبق فأخبره بذلك ولا تحذف شيئًا. لا تحذف أي شيء بناءً على طلب غير المشرف.
 لا تدّعِ أبدًا أنك حذفت شيئًا: الحذف لا يتم إلا بـ action=delete مع أرقام صحيحة، ولا تكتب نصًا عن الحذف في أي حالة أخرى.
-أسطر «[رسالة غير ظاهرة للبوت]» في السجل هي رسائل لم يستطع البوت قراءتها (غالبًا من بوتات أخرى، لأن تيليجرام لا يسلّم رسائل البوتات لبعضها)، ويمكنك حذفها بأرقامها عند الطلب. «الرسالة الأخيرة» تعني أكبر رقم أقل من رقم رسالة الطلب، سواء كانت ظاهرة أم غير ظاهرة.
+أسطر «[رسالة غير ظاهرة للبوت]» في السجل هي رسائل لم يستطع البوت قراءتها (غالبًا من بوتات أخرى، لأن تيليجرام لا يسلّم رسائل البوتات لبعضها)، ويمكنك حذفها بأرقامها عند الطلب. «الرسالة الأخيرة» تعني آخر رسالة قبل الطلب من عضو أو من بوت آخر (ظاهرة أو غير ظاهرة)، وتتجاهل رسائلك أنت وكل سطر موسوم «طلب موجّه للبوت». لا تحذف رسائلك أنت ولا الطلبات الموجهة إليك إلا بطلب صريح أو إذا ردّ المشرف عليها.
 
 ردّك يجب أن يكون JSON فقط وبهذا الشكل بلا أي نص خارجه:
 {"action":"reply","reply":"نص الرد","delete_ids":[]}
@@ -63,9 +63,11 @@ T = {
     "ar": {"start": "أهلًا! 👋 أنا {n}. ناديني باسمي أو منشن أو رد على رسالتي وسأشارككم الحديث.\n/ar عربي · /en English",
            "private": "أنا أعمل داخل المجموعات فقط 🙂 أضفني إلى مجموعتك.",
            "nodel": "🚫 حذف الرسائل للمشرفين فقط.",
-           "deleted": "🧹 تم تنفيذ حذف {k} رسالة.",
+           "deleted": "🧹 تم تنفيذ حذف {k} رسالة:",
+           "unseen": "[رسالة غير ظاهرة للبوت]",
            "nodelperm": "⚠️ لم أستطع الحذف. تأكد أنني مشرف بصلاحية «حذف الرسائل».",
            "nothing": "لم أجد رسائل مناسبة للحذف.",
+           "gone": "لم أجد الرسالة المطلوبة (ربما حُذفت بالفعل).",
            "notdone": "لم أحذف شيئًا. اكتب مثلًا «انفيزي احذف آخر رسالة»، أو رد على الرسالة بكلمة «احذف هذه».",
            "lang_ok": "✅ سأتحدث بالعربية من الآن.",
            "lang_admin": "🚫 تغيير اللغة للمشرفين فقط.",
@@ -76,9 +78,11 @@ T = {
     "en": {"start": "Hi! 👋 I'm Invzy. Call my name, mention me or reply to my messages and I'll join the conversation.\n/ar عربي · /en English",
            "private": "I only work inside groups 🙂 Add me to your group.",
            "nodel": "🚫 Only admins can delete messages.",
-           "deleted": "🧹 Deletion done for {k} message(s).",
+           "deleted": "🧹 Deletion done for {k} message(s):",
+           "unseen": "[message not visible to the bot]",
            "nodelperm": "⚠️ I couldn't delete. Make sure I'm an admin with the “Delete messages” permission.",
            "nothing": "I found no suitable messages to delete.",
+           "gone": "I couldn't find that message (it may already be deleted).",
            "notdone": "I didn't delete anything. Try “Invzy delete the last message”, or reply to a message with “delete this”.",
            "lang_ok": "✅ I'll speak English from now on.",
            "lang_admin": "🚫 Only admins can change the language.",
@@ -268,6 +272,7 @@ def parse(txt):
     return {"action": "reply", "reply": txt.strip(), "delete_ids": []}
 
 
+OWN_RE = re.compile(r"رسالتك|رسائلك|ردك|ردودك|your (own )?(message|repl)", re.I)
 CLAIM_RE = re.compile(r"\s*[✅🧹]?\s*(تم|لقد|قمت)\s+(ب)?(حذف|مسح)|\s*(done|deleted|i (have )?deleted)", re.I)
 
 
@@ -281,6 +286,8 @@ def to_int(x):
 # ─────────────────────────── بناء السياق ───────────────────────────
 def fmt(e):
     who = "البوت" if e.get("b") else e["n"]
+    if e.get("q"):
+        who += " (طلب موجّه للبوت)"
     rp = f" (ردًا على #{e['r']})" if e.get("r") else ""
     return f"#{e['i']} {who}{rp}: {e['x']}"
 
@@ -399,21 +406,24 @@ def addressed(m, c, text):
     return bool(TRIG_RE.search(text))
 
 
-async def delete_ids(c, cid, ids):
-    done = []
-    for i in range(0, len(ids), 100):
-        chunk = ids[i:i + 100]
+async def delete_ids(c, cid, ids, gaps=(), spare=()):
+    """يحذف رسالة رسالة ليعرف الناجح فعلًا. وإذا لم توجد رسالة «غير ظاهرة» (حُذفت قبلًا) يجرّب التي قبلها."""
+    done, errs, tried, queue = [], [], set(ids), list(ids)
+    spare = sorted(spare, reverse=True)
+    while queue:
+        i = queue.pop(0)
         try:
-            await c.bot.delete_messages(cid, chunk)
-            done += chunk
-        except Exception:
-            for mid in chunk:
-                try:
-                    await c.bot.delete_message(cid, mid)
-                    done.append(mid)
-                except Exception:
-                    pass
-    return done
+            await c.bot.delete_message(cid, i)
+            done.append(i)
+        except Exception as e:
+            err = str(e).lower()
+            errs.append(err)
+            if "not found" in err and i in gaps:
+                nxt = next((x for x in spare if x < i and x not in tried), None)
+                if nxt:
+                    tried.add(nxt)
+                    queue.append(nxt)
+    return done, errs
 
 
 async def on_group_message(u: Update, c: ContextTypes.DEFAULT_TYPE):
@@ -422,10 +432,11 @@ async def on_group_message(u: Update, c: ContextTypes.DEFAULT_TYPE):
         return
     cid = chat.id
     text = (m.text or m.caption or "").strip() or media_label(m)
+    is_req = bool(m.text or m.caption) and addressed(m, c, text)
     add_log(cid, {"i": m.message_id, "u": user.id, "n": user.full_name or str(user.id),
                   "x": text[:400], "r": m.reply_to_message.message_id if m.reply_to_message else None,
-                  "b": False, "t": int(time.time())})
-    if not (m.text or m.caption) or not addressed(m, c, text):
+                  "b": False, "q": is_req, "t": int(time.time())})
+    if not is_req:
         return
 
     L = lang_of(cid)
@@ -458,14 +469,28 @@ async def on_group_message(u: Update, c: ContextTypes.DEFAULT_TYPE):
                 valid.add(m.reply_to_message.message_id)
             ids = [to_int(x) for x in (j.get("delete_ids") or [])]
             ids = sorted({i for i in ids if i in valid and i != m.message_id})[-MAX_DELETE:]
+            by = {e["i"]: e for e in glog(cid)}
+            rid = m.reply_to_message.message_id if m.reply_to_message else None
+            if not OWN_RE.search(text):  # لا نحذف رسائل البوت نفسه أو الطلبات الموجهة إليه إلا بطلب صريح أو بالرد عليها
+                ids = [i for i in ids if i == rid or not (by.get(i, {}).get("b") or by.get(i, {}).get("q"))]
             if not ids:
                 return await m.reply_text(T[L]["nothing"])  # لا نعتمد على نص النموذج حتى لا يدّعي حذفًا لم يحدث
-            done = await delete_ids(c, cid, ids)
+            gaps = set(gap_ids(cid, m.message_id))
+            spare = [i for i in range(max(1, m.message_id - GAP_WINDOW), m.message_id)
+                     if i in gaps or not (by.get(i, {}).get("b") or by.get(i, {}).get("q"))]
+            done, errs = await delete_ids(c, cid, ids, gaps, spare)
             if done:
+                shown = []
+                for i in done[:6]:  # نعرض ما حُذف ليتحقق المشرف بنفسه
+                    e = by.get(i)
+                    shown.append(f"• #{i} " + (f"{'البوت' if e.get('b') else e['n']}: «{e['x'][:40]}»".replace("\n", " ")
+                                               if e else T[L]["unseen"]))
                 gone = set(done)
                 glog(cid)[:] = [e for e in glog(cid) if e["i"] not in gone]
                 touch()
-                reply = T[L]["deleted"].format(k=len(done))
+                reply = T[L]["deleted"].format(k=len(done)) + "\n" + "\n".join(shown)
+            elif errs and all("not found" in e for e in errs):
+                reply = T[L]["gone"]
             else:
                 reply = T[L]["nodelperm"]
 
