@@ -302,13 +302,30 @@ def reply_chain(L, rid, limit=12):
     return out[::-1]
 
 
-GAP_WINDOW = 40  # نافذة أرقام الرسائل الأخيرة التي نبحث فيها عن رسائل لا يراها البوت
+SCAN_SPAN = 300   # أقصى مدى للرجوع في أرقام الرسائل بحثًا عن «آخر رسالة»
+SCAN_WANT = 15    # عدد الرسائل المرشحة (ظاهرة أو غير ظاهرة، من غير رسائل البوت وطلباته) التي نكتفي بها
+
+
+def scan(cid, msg_id):
+    """يرجع للخلف من رسالة الطلب متجاوزًا رسائل البوت وطلباته، ويُرجع:
+    gaps  = أرقام لا توجد في السجل (غالبًا من بوتات أخرى أو خدمية)
+    spare = كل المرشحين (gaps + رسائل السجل العادية) لتجربتهم عند فشل الحذف."""
+    by = {e["i"]: e for e in glog(cid)}
+    gaps, spare = [], []
+    for i in range(msg_id - 1, max(0, msg_id - SCAN_SPAN) - 1, -1):
+        e = by.get(i)
+        if e is None:
+            gaps.append(i)
+            spare.append(i)
+        elif not (e.get("b") or e.get("q")):
+            spare.append(i)
+        if len(spare) >= SCAN_WANT:
+            break
+    return sorted(gaps), spare
 
 
 def gap_ids(cid, msg_id):
-    """أرقام رسائل حديثة لا توجد في السجل: غالبًا من بوتات أخرى (تيليجرام لا يسلّمها لهذا البوت) أو خدمية."""
-    known = {e["i"] for e in glog(cid)}
-    return [i for i in range(max(1, msg_id - GAP_WINDOW), msg_id) if i not in known]
+    return scan(cid, msg_id)[0]
 
 
 def build_prompt(cid, msg_id, sender, text, is_admin, reply_id=None):
@@ -475,9 +492,8 @@ async def on_group_message(u: Update, c: ContextTypes.DEFAULT_TYPE):
                 ids = [i for i in ids if i == rid or not (by.get(i, {}).get("b") or by.get(i, {}).get("q"))]
             if not ids:
                 return await m.reply_text(T[L]["nothing"])  # لا نعتمد على نص النموذج حتى لا يدّعي حذفًا لم يحدث
-            gaps = set(gap_ids(cid, m.message_id))
-            spare = [i for i in range(max(1, m.message_id - GAP_WINDOW), m.message_id)
-                     if i in gaps or not (by.get(i, {}).get("b") or by.get(i, {}).get("q"))]
+            gl, spare = scan(cid, m.message_id)
+            gaps = set(gl)
             done, errs = await delete_ids(c, cid, ids, gaps, spare)
             if done:
                 shown = []
