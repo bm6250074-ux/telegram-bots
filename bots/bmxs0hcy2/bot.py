@@ -53,7 +53,7 @@ AI_PER_MIN = 12                                # أقصى طلبات للبوت 
 
 # الرسائل الصوتية (Gemini TTS): اختيارية، وتتعطل بوضع VOICE_ENABLED=0
 VOICE_ENABLED = os.environ.get("VOICE_ENABLED", "1") != "0"
-VOICE_DEBUG = os.environ.get("VOICE_DEBUG", "0") == "1"   # يعرض سبب فشل الصوت داخل المحادثة (للتجربة فقط)
+VOICE_DEBUG = os.environ.get("VOICE_DEBUG", "1") == "1"   # يعرض سبب فشل الصوت للمشرفين فقط (VOICE_DEBUG=0 لإيقافه)
 TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
 TTS_VOICE = os.environ.get("TTS_VOICE", "Kore")
 VOICE_MAX_CHARS = 400                          # ردّ أطول من هذا يُرسل نصًا دائمًا
@@ -1047,7 +1047,7 @@ async def handle(c, m, chat, user):
             return
         if asked and VOICE_ENABLED:
             reply = reply[:3600] + "\n\n" + tr(cid, "voice_fail")
-            if VOICE_DEBUG and tts_state["err"]:
+            if VOICE_DEBUG and me["admin"] and tts_state["err"]:
                 reply += "\n\n[debug] " + one_line(tts_state["err"], 350)
     await say(c, m, reply[:4000])
 
