@@ -53,6 +53,7 @@ AI_PER_MIN = 12                                # أقصى طلبات للبوت 
 
 # الرسائل الصوتية (Gemini TTS): اختيارية، وتتعطل بوضع VOICE_ENABLED=0
 VOICE_ENABLED = os.environ.get("VOICE_ENABLED", "1") != "0"
+VOICE_DEBUG = os.environ.get("VOICE_DEBUG", "0") == "1"   # يعرض سبب فشل الصوت داخل المحادثة (للتجربة فقط)
 TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
 TTS_VOICE = os.environ.get("TTS_VOICE", "Kore")
 VOICE_MAX_CHARS = 400                          # ردّ أطول من هذا يُرسل نصًا دائمًا
@@ -778,6 +779,7 @@ def parse_ai(txt):
 
 # ───────────────────────── الصوت (Gemini TTS → OGG/Opus) ─────────────────────────
 tts_hits = deque()
+tts_state = {"err": ""}
 URL_OR_CODE = re.compile(r"https?://|www\.|`|\d{6,}|[{}<>\\]|\n\s*[-•*\d]+[.)]?\s")
 
 
@@ -853,7 +855,12 @@ async def tts_ogg(text):
 
 async def send_voice(c, m, reply, forced=False):
     """يحاول إرسال الرد صوتًا. يرجع True عند النجاح، وFalse ليُرسل نصًا بدلًا منه."""
-    if not voice_ok(reply, forced) or not tts_allowed():
+    tts_state["err"] = ""
+    if not voice_ok(reply, forced):
+        tts_state["err"] = "voice_ok rejected the reply (disabled, too long, link/code or mostly English)"
+        return False
+    if not tts_allowed():
+        tts_state["err"] = "bot-side TTS rate limit reached"
         return False
     spoken = speech_text(reply)
     if not spoken:
@@ -871,6 +878,7 @@ async def send_voice(c, m, reply, forced=False):
                                        message_thread_id=(m.message_thread_id if m.is_topic_message else None))
     except Exception as e:
         log.warning("tts failed, falling back to text: %s", e)
+        tts_state["err"] = f"{type(e).__name__}: {e}"
         return False
     log_msg(m.chat_id, s.message_id, BOT_NAME, reply, bot=True)
     return True
@@ -1038,7 +1046,9 @@ async def handle(c, m, chat, user):
         if (j["voice"] or asked) and await send_voice(c, m, reply, forced=asked):
             return
         if asked and VOICE_ENABLED:
-            reply = reply[:3800] + "\n\n" + tr(cid, "voice_fail")
+            reply = reply[:3600] + "\n\n" + tr(cid, "voice_fail")
+            if VOICE_DEBUG and tts_state["err"]:
+                reply += "\n\n[debug] " + one_line(tts_state["err"], 350)
     await say(c, m, reply[:4000])
 
 
