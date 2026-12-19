@@ -51,6 +51,13 @@ AI_GAP = 4                                     # أقل فاصل بين طلبي
 AI_DAILY = 40                                  # أقصى طلبات يومية لغير المشرف
 AI_PER_MIN = 12                                # أقصى طلبات للبوت كله في الدقيقة (يحمي الحصة المجانية)
 
+# الرسائل الصوتية (Gemini TTS): اختيارية، وتتعطل بوضع VOICE_ENABLED=0
+VOICE_ENABLED = os.environ.get("VOICE_ENABLED", "1") != "0"
+TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts")
+TTS_VOICE = os.environ.get("TTS_VOICE", "Kore")
+VOICE_MAX_CHARS = 400                          # ردّ أطول من هذا يُرسل نصًا دائمًا
+TTS_PER_MIN = 4                                # أقصى توليدات صوت للبوت كله في الدقيقة (حصة TTS المجانية صغيرة)
+
 # ───────────────────────── النصوص (عربي / English) ─────────────────────────
 T = {
     "ar": {
@@ -682,8 +689,9 @@ SYSTEM = """أنت «{NAME}» (بالإنجليزية Invzy)، بوت دردشة
 - إن كان المرسل غير مشرف وطلب إجراءً فاختر الإجراء المناسب أيضًا (الكود سيرفضه) ولا تعِد بشيء.
 
 الأسلوب: بلا ماركداون (لا نجوم ولا عناوين ولا جداول) لأن تيليجرام يعرض النص كما هو، وإيموجي باعتدال. الكود البرمجي القصير اكتبه كنص عادي.
+الصوت: حقل voice يحدد هل يُرسل ردّك كرسالة صوتية. اجعله true فقط في الدردشة العادية والردود القصيرة الخفيفة (تحية، مزاح، تعليق، جواب قصير بسيط) وحين يكون الرد جملة أو جملتين بلا أي كود ولا روابط ولا أرقام طويلة ولا قوائم ولا أسماء أو مصطلحات إنجليزية كثيرة. اجعله false في الشرح الطويل والمعلومات الدقيقة والأرقام والتواريخ والكود والروابط والترجمة والقوائم وأي شيء يحتاج المستخدم أن يقرأه أو ينسخه. عند الشك اجعله false. واكتب الرد الصوتي كما يُنطق: بلا إيموجي ولا رموز.
 ردّك JSON فقط بلا أي نص خارجه وبهذا الشكل بالضبط:
-{"action":"chat","reply":"...","count":0,"minutes":0}"""
+{"action":"chat","reply":"...","count":0,"minutes":0,"voice":false}"""
 
 VALID_ACTIONS = {"chat", "delete", "mute", "unmute", "ban", "unban", "kick"}
 CLAIM = re.compile(r"\s*[✅🧹🔇🔊⛔👢]?\s*(?:تم|لقد|قمت)\s+(?:ب)?(?:حذف|مسح|كتم|حظر|طرد|تقييد|فك|الغاء|إلغاء|تنظيف)"
@@ -750,7 +758,8 @@ def parse_ai(txt):
             except Exception:
                 j = None
     if not isinstance(j, dict):
-        return {"action": "chat", "reply": "" if t.startswith(("{", "[")) else t[:3500], "count": 0, "minutes": 0}
+        return {"action": "chat", "reply": "" if t.startswith(("{", "[")) else t[:3500], "count": 0, "minutes": 0,
+                "voice": False}
     act = str(j.get("action") or "chat").strip().lower()
     if act not in VALID_ACTIONS:
         act = "chat"
@@ -761,7 +770,94 @@ def parse_ai(txt):
         except Exception:
             return 0
     return {"action": act, "reply": str(j.get("reply") or "").strip()[:3500],
-            "count": num(j.get("count"), 10_000), "minutes": num(j.get("minutes"), 525_600)}
+            "count": num(j.get("count"), 10_000), "minutes": num(j.get("minutes"), 525_600),
+            "voice": j.get("voice") is True or str(j.get("voice")).strip().lower() == "true"}
+
+
+# ───────────────────────── الصوت (Gemini TTS → OGG/Opus) ─────────────────────────
+tts_hits = deque()
+URL_OR_CODE = re.compile(r"https?://|www\.|`|\d{6,}|[{}<>\\]|\n\s*[-•*\d]+[.)]?\s")
+
+
+def voice_ok(reply):
+    """هل يصلح هذا الرد أن يُرسل صوتًا؟ (شروط الكود فوق قرار النموذج)"""
+    if not VOICE_ENABLED or not reply or len(reply) > VOICE_MAX_CHARS:
+        return False
+    if URL_OR_CODE.search(reply):
+        return False
+    if len(re.findall(r"[A-Za-z]", reply)) > len(reply) * 0.5 and lang_hint(reply) == "ar":
+        return False
+    return True
+
+
+def lang_hint(s):
+    ar = len(re.findall(r"[\u0600-\u06FF]", s))
+    return "ar" if ar else "en"
+
+
+def speech_text(s):
+    """ينظّف النص للنطق: بلا إيموجي ولا رموز زخرفية."""
+    s = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200d]", "", s)
+    s = re.sub(r"[*_~#>|]", "", s)
+    return " ".join(s.split())
+
+
+def tts_allowed():
+    now = time.time()
+    while tts_hits and now - tts_hits[0] > 60:
+        tts_hits.popleft()
+    if len(tts_hits) >= TTS_PER_MIN:
+        return False
+    tts_hits.append(now)
+    return True
+
+
+async def tts_ogg(text):
+    """يولّد الصوت من Gemini (PCM خام 24kHz) ثم يحوّله بـ ffmpeg إلى OGG/Opus لتعرضه تيليجرام كرسالة صوتية."""
+    r = await http.post(f"{API}/models/{TTS_MODEL}:generateContent", json={
+        "contents": [{"parts": [{"text": text}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": TTS_VOICE}}}}})
+    r.raise_for_status()
+    parts = (r.json().get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+    b64 = next((p["inlineData"]["data"] for p in parts if p.get("inlineData")), None)
+    if not b64:
+        raise RuntimeError("tts: no audio")
+    pcm = base64.b64decode(b64)
+    p = await asyncio.create_subprocess_exec(
+        "ffmpeg", "-loglevel", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0",
+        "-c:a", "libopus", "-b:a", "32k", "-f", "ogg", "pipe:1",
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+    out, _ = await asyncio.wait_for(p.communicate(pcm), timeout=30)
+    if p.returncode != 0 or not out:
+        raise RuntimeError("ffmpeg failed")
+    return out
+
+
+async def send_voice(c, m, reply):
+    """يحاول إرسال الرد صوتًا. يرجع True عند النجاح، وFalse ليُرسل نصًا بدلًا منه."""
+    if not voice_ok(reply) or not tts_allowed():
+        return False
+    spoken = speech_text(reply)
+    if not spoken:
+        return False
+    try:
+        await c.bot.send_chat_action(m.chat_id, "record_voice")
+    except TelegramError:
+        pass
+    try:
+        audio = await tts_ogg(spoken)
+        try:
+            s = await m.reply_voice(audio)
+        except BadRequest:   # الرسالة الأصلية حُذفت
+            s = await c.bot.send_voice(m.chat_id, audio,
+                                       message_thread_id=(m.message_thread_id if m.is_topic_message else None))
+    except Exception as e:
+        log.warning("tts failed, falling back to text: %s", e)
+        return False
+    log_msg(m.chat_id, s.message_id, BOT_NAME, reply, bot=True)
+    return True
 
 
 async def admins_text(chat):
@@ -921,6 +1017,8 @@ async def handle(c, m, chat, user):
         return
     if CLAIM.match(reply):   # النموذج لا يستطيع ادّعاء تنفيذ
         reply = tr(cid, "claim")
+    elif j["voice"] and await send_voice(c, m, reply):
+        return
     await say(c, m, reply[:4000])
 
 
