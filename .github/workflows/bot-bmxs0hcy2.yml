@@ -33,7 +33,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
-          AI_API_KEY: ${{ secrets.AI_KEY_BMXS0HCY2 }}
         run: |
           start=$(date +%s)
           timeout 340m python bot.py || true
