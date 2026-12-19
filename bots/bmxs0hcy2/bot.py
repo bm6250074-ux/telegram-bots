@@ -14,8 +14,10 @@ import json
 import time
 import html
 import base64
+import sys
 import shutil
 import asyncio
+import importlib
 import inspect
 import logging
 from collections import deque
@@ -832,6 +834,32 @@ def ffmpeg_exe():
         return None
 
 
+_pip_tried = {"done": False}
+
+
+async def ensure_ffmpeg():
+    """يرجع مسار ffmpeg؛ وإن لم يوجد يثبّت حزمة imageio-ffmpeg تلقائيًا مرة واحدة (تحتاج إنترنت)."""
+    exe = ffmpeg_exe()
+    if exe or _pip_tried["done"]:
+        return exe
+    _pip_tried["done"] = True
+    log.info("ffmpeg not found, installing imageio-ffmpeg via pip...")
+    for extra in (["--break-system-packages"], []):   # pip القديم لا يعرف هذا الخيار
+        try:
+            p = await asyncio.create_subprocess_exec(
+                sys.executable, "-m", "pip", "install", "--quiet", *extra, "imageio-ffmpeg",
+                stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+            _, err = await asyncio.wait_for(p.communicate(), timeout=180)
+        except Exception as e:
+            log.warning("pip install failed: %s", e)
+            continue
+        if p.returncode == 0:
+            break
+        log.warning("pip install imageio-ffmpeg failed: %s", err.decode(errors="ignore")[-300:])
+    importlib.invalidate_caches()
+    return ffmpeg_exe()
+
+
 async def tts_ogg(text):
     """يولّد الصوت من Gemini (PCM خام 24kHz) ثم يحوّله بـ ffmpeg إلى OGG/Opus لتعرضه تيليجرام كرسالة صوتية."""
     # الصيغة الحالية في توثيق Gemini: voiceConfig.voice؛ والقديمة prebuiltVoiceConfig كاحتياط
@@ -853,9 +881,9 @@ async def tts_ogg(text):
     pcm = base64.b64decode(inl["data"])
     # الطلب العادي يرجع WAV (فيه ترويسة RIFF)، والبث يرجع PCM خامًا؛ نميّز بينهما
     src = ["-f", "wav"] if pcm[:4] == b"RIFF" else ["-f", "s16le", "-ar", "24000", "-ac", "1"]
-    exe = ffmpeg_exe()
+    exe = await ensure_ffmpeg()
     if not exe:
-        raise RuntimeError("ffmpeg is not installed (install ffmpeg, or: pip install imageio-ffmpeg)")
+        raise RuntimeError("ffmpeg is not installed and automatic pip install of imageio-ffmpeg failed")
     try:
         p = await asyncio.create_subprocess_exec(
             exe, "-loglevel", "error", *src, "-i", "pipe:0",
