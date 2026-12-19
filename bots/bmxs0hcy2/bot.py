@@ -103,6 +103,7 @@ T = {
         "e_rights": "⚠️ لا أملك الصلاحية. اجعلني مشرفًا مع تفعيل «حظر المستخدمين».",
         "e_gen": "⚠️ تعذّر تنفيذ الأمر. تأكد أنني مشرف بالصلاحيات الكافية.",
         "ai_rule": "اكتب حقل reply بالعربية دائمًا مهما كانت لغة السائل.",
+        "voice_fail": "🎙️ حاولت أرسلها صوتًا لكن تعذّر توليد الصوت الآن، فكتبتها لك.",
     },
     "en": {
         "only_admin": "🚫 This action is for admins only.",
@@ -147,6 +148,7 @@ T = {
         "e_rights": "⚠️ I don't have permission. Make me an admin with “Ban users” enabled.",
         "e_gen": "⚠️ Couldn't do it. Make sure I'm an admin with enough rights.",
         "ai_rule": "Write the reply field in English only, no matter what language the user writes in.",
+        "voice_fail": "🎙️ I tried to send this as a voice message but voice generation failed, so I wrote it instead.",
     },
 }
 
@@ -689,7 +691,7 @@ SYSTEM = """أنت «{NAME}» (بالإنجليزية Invzy)، بوت دردشة
 - إن كان المرسل غير مشرف وطلب إجراءً فاختر الإجراء المناسب أيضًا (الكود سيرفضه) ولا تعِد بشيء.
 
 الأسلوب: بلا ماركداون (لا نجوم ولا عناوين ولا جداول) لأن تيليجرام يعرض النص كما هو، وإيموجي باعتدال. الكود البرمجي القصير اكتبه كنص عادي.
-الصوت: حقل voice يحدد هل يُرسل ردّك كرسالة صوتية. اجعله true فقط في الدردشة العادية والردود القصيرة الخفيفة (تحية، مزاح، تعليق، جواب قصير بسيط) وحين يكون الرد جملة أو جملتين بلا أي كود ولا روابط ولا أرقام طويلة ولا قوائم ولا أسماء أو مصطلحات إنجليزية كثيرة. اجعله false في الشرح الطويل والمعلومات الدقيقة والأرقام والتواريخ والكود والروابط والترجمة والقوائم وأي شيء يحتاج المستخدم أن يقرأه أو ينسخه. عند الشك اجعله false. واكتب الرد الصوتي كما يُنطق: بلا إيموجي ولا رموز.
+الصوت: حقل voice يحدد هل يُرسل ردّك كرسالة صوتية. اجعله true فقط في الدردشة العادية والردود القصيرة الخفيفة (تحية، مزاح، تعليق، جواب قصير بسيط) وحين يكون الرد جملة أو جملتين بلا أي كود ولا روابط ولا أرقام طويلة ولا قوائم ولا أسماء أو مصطلحات إنجليزية كثيرة. اجعله false في الشرح الطويل والمعلومات الدقيقة والأرقام والتواريخ والكود والروابط والترجمة والقوائم وأي شيء يحتاج المستخدم أن يقرأه أو ينسخه. عند الشك اجعله false. واكتب الرد الصوتي كما يُنطق: بلا إيموجي ولا رموز. استثناء: إذا طلب المرسل صراحة رسالة صوتية أو سماع صوتك فاجعل voice true دائمًا واكتب ردًا قصيرًا طبيعيًا يُنطق، ولا تقل إنك لا تستطيع.
 ردّك JSON فقط بلا أي نص خارجه وبهذا الشكل بالضبط:
 {"action":"chat","reply":"...","count":0,"minutes":0,"voice":false}"""
 
@@ -779,9 +781,12 @@ tts_hits = deque()
 URL_OR_CODE = re.compile(r"https?://|www\.|`|\d{6,}|[{}<>\\]|\n\s*[-•*\d]+[.)]?\s")
 
 
-def voice_ok(reply):
+VOICE_ASK = re.compile(r"(?<!\w)(?:صوت\w*|سماع|سمعني|اسمعني|كلمني|تكلم\w*|voice|audio|speak|talk\s+to\s+me)(?!\w)")
+
+
+def voice_ok(reply, forced=False):
     """هل يصلح هذا الرد أن يُرسل صوتًا؟ (شروط الكود فوق قرار النموذج)"""
-    if not VOICE_ENABLED or not reply or len(reply) > VOICE_MAX_CHARS:
+    if not VOICE_ENABLED or not reply or len(reply) > (VOICE_MAX_CHARS * 2 if forced else VOICE_MAX_CHARS):
         return False
     if URL_OR_CODE.search(reply):
         return False
@@ -839,9 +844,9 @@ async def tts_ogg(text):
     return out
 
 
-async def send_voice(c, m, reply):
+async def send_voice(c, m, reply, forced=False):
     """يحاول إرسال الرد صوتًا. يرجع True عند النجاح، وFalse ليُرسل نصًا بدلًا منه."""
-    if not voice_ok(reply) or not tts_allowed():
+    if not voice_ok(reply, forced) or not tts_allowed():
         return False
     spoken = speech_text(reply)
     if not spoken:
@@ -1021,8 +1026,12 @@ async def handle(c, m, chat, user):
         return
     if CLAIM.match(reply):   # النموذج لا يستطيع ادّعاء تنفيذ
         reply = tr(cid, "claim")
-    elif j["voice"] and await send_voice(c, m, reply):
-        return
+    else:
+        asked = bool(VOICE_ASK.search(norm(plain)))    # طلب صريح للصوت: الكود يفرضه حتى لو قال النموذج false
+        if (j["voice"] or asked) and await send_voice(c, m, reply, forced=asked):
+            return
+        if asked and VOICE_ENABLED:
+            reply = reply[:3800] + "\n\n" + tr(cid, "voice_fail")
     await say(c, m, reply[:4000])
 
 
