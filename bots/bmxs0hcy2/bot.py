@@ -56,8 +56,9 @@ AI_PER_MIN = 12                                # أقصى طلبات للبوت 
 
 # الرسائل الصوتية (Gemini TTS): اختيارية، وتتعطل بوضع VOICE_ENABLED=0
 VOICE_ENABLED = os.environ.get("VOICE_ENABLED", "1") != "0"
-VOICE_DEBUG = os.environ.get("VOICE_DEBUG", "1") == "1"   # يعرض سبب فشل الصوت للمشرفين فقط (VOICE_DEBUG=0 لإيقافه)
 TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
+# إن انتهت حصة النموذج الأول (429) أو لم يُوجد (404) يجرّب البوت التالي (لكل نموذج حصة مستقلة غالبًا)
+TTS_MODELS = [TTS_MODEL] + [x for x in ("gemini-3.8-flash-lite-tts",) if x != TTS_MODEL]
 TTS_VOICE = os.environ.get("TTS_VOICE", "Charon")   # صوت ذكوري رصين. بدائل ذكورية: Orus (حازم) · Puck (مرح) · Fenrir (حماسي) · Algieba (ناعم)
 VOICE_MAX_CHARS = 400                          # ردّ أطول من هذا يُرسل نصًا دائمًا
 TTS_PER_MIN = 4                                # أقصى توليدات صوت للبوت كله في الدقيقة (حصة TTS المجانية صغيرة)
@@ -877,16 +878,22 @@ async def tts_ogg(text):
     """يولّد الصوت من Gemini (PCM خام 24kHz) ثم يحوّله بـ ffmpeg إلى OGG/Opus لتعرضه تيليجرام كرسالة صوتية."""
     # الصيغة الحالية في توثيق Gemini: voiceConfig.voice؛ والقديمة prebuiltVoiceConfig كاحتياط
     voice_cfgs = ({"voice": TTS_VOICE}, {"prebuiltVoiceConfig": {"voiceName": TTS_VOICE}})
-    r = None
-    for vc in voice_cfgs:
-        r = await http.post(f"{API}/models/{TTS_MODEL}:generateContent", json={
-            "contents": [{"parts": [{"text": text}]}],
-            "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": vc}}},
-            timeout=60)
-        if r.status_code != 400:
+    r, used = None, TTS_MODEL
+    for used in TTS_MODELS:
+        for vc in voice_cfgs:
+            r = await http.post(f"{API}/models/{used}:generateContent", json={
+                "contents": [{"parts": [{"text": text}]}],
+                "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": vc}}},
+                timeout=60)
+            if r.status_code != 400:
+                break
+        if r.status_code == 200:
+            break
+        log.warning("tts model %s -> HTTP %s", used, r.status_code)
+        if r.status_code not in (404, 429, 500, 503):   # خطأ لا يفيده تغيير النموذج
             break
     if r.status_code != 200:
-        raise RuntimeError(f"tts model '{TTS_MODEL}' HTTP {r.status_code}: {r.text[:300]}")
+        raise RuntimeError(f"tts model '{used}' HTTP {r.status_code}: {r.text[:300]}")
     parts = (r.json().get("candidates") or [{}])[0].get("content", {}).get("parts", [])
     inl = next((p["inlineData"] for p in parts if p.get("inlineData")), None)
     if not inl or not inl.get("data"):
@@ -1102,10 +1109,7 @@ async def handle(c, m, chat, user):
         asked = bool(VOICE_ASK.search(norm(plain)))    # طلب صريح للصوت: الكود يفرضه حتى لو قال النموذج false
         if (j["voice"] or asked) and await send_voice(c, m, reply, forced=asked):
             return
-        if asked and VOICE_ENABLED:
-            reply = reply[:3600] + "\n\n" + tr(cid, "voice_fail")
-            if VOICE_DEBUG and me["admin"] and tts_state["err"]:
-                reply += "\n\n[debug] " + one_line(tts_state["err"], 350)
+        # لو تعذّر الصوت يُرسل الرد نصًا بصمت (السبب يُسجَّل في السجل فقط)
     await say(c, m, reply[:4000])
 
 
