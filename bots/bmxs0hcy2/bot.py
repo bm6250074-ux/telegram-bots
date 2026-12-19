@@ -53,7 +53,7 @@ AI_PER_MIN = 12                                # أقصى طلبات للبوت 
 
 # الرسائل الصوتية (Gemini TTS): اختيارية، وتتعطل بوضع VOICE_ENABLED=0
 VOICE_ENABLED = os.environ.get("VOICE_ENABLED", "1") != "0"
-TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts")
+TTS_MODEL = os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
 TTS_VOICE = os.environ.get("TTS_VOICE", "Kore")
 VOICE_MAX_CHARS = 400                          # ردّ أطول من هذا يُرسل نصًا دائمًا
 TTS_PER_MIN = 4                                # أقصى توليدات صوت للبوت كله في الدقيقة (حصة TTS المجانية صغيرة)
@@ -819,21 +819,28 @@ def tts_allowed():
 
 async def tts_ogg(text):
     """يولّد الصوت من Gemini (PCM خام 24kHz) ثم يحوّله بـ ffmpeg إلى OGG/Opus لتعرضه تيليجرام كرسالة صوتية."""
-    r = await http.post(f"{API}/models/{TTS_MODEL}:generateContent", json={
-        "contents": [{"parts": [{"text": text}]}],
-        "generationConfig": {
-            "responseModalities": ["AUDIO"],
-            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": TTS_VOICE}}}}}, timeout=60)
+    # الصيغة الحالية في توثيق Gemini: voiceConfig.voice؛ والقديمة prebuiltVoiceConfig كاحتياط
+    voice_cfgs = ({"voice": TTS_VOICE}, {"prebuiltVoiceConfig": {"voiceName": TTS_VOICE}})
+    r = None
+    for vc in voice_cfgs:
+        r = await http.post(f"{API}/models/{TTS_MODEL}:generateContent", json={
+            "contents": [{"parts": [{"text": text}]}],
+            "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": vc}}},
+            timeout=60)
+        if r.status_code != 400:
+            break
     if r.status_code != 200:
         raise RuntimeError(f"tts model '{TTS_MODEL}' HTTP {r.status_code}: {r.text[:300]}")
     parts = (r.json().get("candidates") or [{}])[0].get("content", {}).get("parts", [])
-    b64 = next((p["inlineData"]["data"] for p in parts if p.get("inlineData")), None)
-    if not b64:
+    inl = next((p["inlineData"] for p in parts if p.get("inlineData")), None)
+    if not inl or not inl.get("data"):
         raise RuntimeError(f"tts: no audio in response: {r.text[:300]}")
-    pcm = base64.b64decode(b64)
+    pcm = base64.b64decode(inl["data"])
+    # الطلب العادي يرجع WAV (فيه ترويسة RIFF)، والبث يرجع PCM خامًا؛ نميّز بينهما
+    src = ["-f", "wav"] if pcm[:4] == b"RIFF" else ["-f", "s16le", "-ar", "24000", "-ac", "1"]
     try:
         p = await asyncio.create_subprocess_exec(
-            "ffmpeg", "-loglevel", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0",
+            "ffmpeg", "-loglevel", "error", *src, "-i", "pipe:0",
             "-c:a", "libopus", "-b:a", "32k", "-f", "ogg", "pipe:1",
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     except FileNotFoundError:
