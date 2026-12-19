@@ -14,6 +14,7 @@ import json
 import time
 import html
 import base64
+import shutil
 import asyncio
 import inspect
 import logging
@@ -819,6 +820,18 @@ def tts_allowed():
     return True
 
 
+def ffmpeg_exe():
+    """ffmpeg من النظام إن وُجد، وإلا النسخة المضمّنة في حزمة imageio-ffmpeg (pip install imageio-ffmpeg)."""
+    exe = shutil.which("ffmpeg")
+    if exe:
+        return exe
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return None
+
+
 async def tts_ogg(text):
     """يولّد الصوت من Gemini (PCM خام 24kHz) ثم يحوّله بـ ffmpeg إلى OGG/Opus لتعرضه تيليجرام كرسالة صوتية."""
     # الصيغة الحالية في توثيق Gemini: voiceConfig.voice؛ والقديمة prebuiltVoiceConfig كاحتياط
@@ -840,9 +853,12 @@ async def tts_ogg(text):
     pcm = base64.b64decode(inl["data"])
     # الطلب العادي يرجع WAV (فيه ترويسة RIFF)، والبث يرجع PCM خامًا؛ نميّز بينهما
     src = ["-f", "wav"] if pcm[:4] == b"RIFF" else ["-f", "s16le", "-ar", "24000", "-ac", "1"]
+    exe = ffmpeg_exe()
+    if not exe:
+        raise RuntimeError("ffmpeg is not installed (install ffmpeg, or: pip install imageio-ffmpeg)")
     try:
         p = await asyncio.create_subprocess_exec(
-            "ffmpeg", "-loglevel", "error", *src, "-i", "pipe:0",
+            exe, "-loglevel", "error", *src, "-i", "pipe:0",
             "-c:a", "libopus", "-b:a", "32k", "-f", "ogg", "pipe:1",
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     except FileNotFoundError:
