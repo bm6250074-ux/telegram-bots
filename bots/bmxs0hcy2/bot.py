@@ -818,20 +818,24 @@ async def tts_ogg(text):
         "contents": [{"parts": [{"text": text}]}],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
-            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": TTS_VOICE}}}}})
-    r.raise_for_status()
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": TTS_VOICE}}}}}, timeout=60)
+    if r.status_code != 200:
+        raise RuntimeError(f"tts model '{TTS_MODEL}' HTTP {r.status_code}: {r.text[:300]}")
     parts = (r.json().get("candidates") or [{}])[0].get("content", {}).get("parts", [])
     b64 = next((p["inlineData"]["data"] for p in parts if p.get("inlineData")), None)
     if not b64:
-        raise RuntimeError("tts: no audio")
+        raise RuntimeError(f"tts: no audio in response: {r.text[:300]}")
     pcm = base64.b64decode(b64)
-    p = await asyncio.create_subprocess_exec(
-        "ffmpeg", "-loglevel", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0",
-        "-c:a", "libopus", "-b:a", "32k", "-f", "ogg", "pipe:1",
-        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-    out, _ = await asyncio.wait_for(p.communicate(pcm), timeout=30)
+    try:
+        p = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-loglevel", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0",
+            "-c:a", "libopus", "-b:a", "32k", "-f", "ogg", "pipe:1",
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    except FileNotFoundError:
+        raise RuntimeError("ffmpeg is not installed on this machine")
+    out, err = await asyncio.wait_for(p.communicate(pcm), timeout=30)
     if p.returncode != 0 or not out:
-        raise RuntimeError("ffmpeg failed")
+        raise RuntimeError(f"ffmpeg failed (code {p.returncode}): {err.decode(errors='ignore')[:300]}")
     return out
 
 
