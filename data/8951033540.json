@@ -605,7 +605,7 @@
    "lang": "ar",
    "links": true,
    "promo": true,
-   "spam": true,
+   "spam": false,
    "words": true,
    "leaveban": true,
    "welcome": true,
